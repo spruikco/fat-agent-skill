@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.16.1] - 2026-12-05
+
+### FAT App Store: lessons from fixing the open store issues
+- An over-the-air updater (Capgo, Capawesome, Ionic live updates) that ships in the iOS
+  binary is now a P0 blocker, not a warning. It passes when `ios.includePlugins` in
+  capacitor.config leaves it out. This was the real cause of Banh Mi Locator's 2.5.2
+  rejection.
+- New `Play minSdk` check: Play automatic protection refuses bundles below minSdk 24.
+  Reads the app module and variables.gradle only, not bundled plugin modules.
+- New `Play DEX optimisation` warning when the release build has R8 off.
+- Live checks: every Play testing track must carry the new build (an old Alpha release
+  kept a target-API flag alive), and simulated gambling apps should drop the markets
+  Play restricts.
+- Fewer false positives: audit, council, spec and plan docs are not store copy; working
+  notes in unfenced listing docs are skipped; folders like `ios-orig` are not uploaded
+  screenshots; a "no objectionable content" acknowledgement when posting counts as terms.
+- Tests: pytest 1624 (7 new App Store), legacy 302.
+
 ## [3.16.0] - 2026-12-05
 
 ### FAT App Store: a new department, built from our own rejections

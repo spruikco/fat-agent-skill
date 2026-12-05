@@ -296,3 +296,57 @@ def test_clean_project_exits_zero(tmp_path):
 def test_ipad_live_check_always_present_for_ios(tmp_path):
     s = run(make(tmp_path, base()))
     assert any(f["check"] == "iPad" for f in s.findings)
+
+
+# ------------------------------------------- Dec 2026: Banh Mi Locator 1.2.2
+OTA_PKG = json.dumps({"dependencies": {"@capacitor/core": "6.2.0", "@capacitor/ios": "6.2.0", "@capacitor/android": "6.2.0",
+                                       "@capacitor/app": "6.0.2", "@capgo/capacitor-updater": "6.50.2"}})
+
+
+def test_ota_updater_in_ios_build_is_a_blocker(tmp_path):
+    s = run(make(tmp_path, base({"package.json": OTA_PKG,
+                                 "capacitor.config.ts": "export default { appId: 'x', plugins: { CapacitorUpdater: { autoUpdate: true } } }"})))
+    f = next(f for f in s.findings if f["check"] == "remote code" and f["status"] == "fail")
+    assert f["priority"] == "P0" and "includePlugins" in f["fix"]
+
+
+def test_ota_updater_excluded_from_ios_passes(tmp_path):
+    cfg = "export default { appId: 'x', ios: { includePlugins: ['@capacitor/app'] }, plugins: {} }"
+    s = run(make(tmp_path, base({"package.json": OTA_PKG, "capacitor.config.ts": cfg})))
+    assert not any(f["check"] == "remote code" and f["status"] == "fail" for f in s.findings)
+    assert has(s, "ok", "excluded from the iOS build")
+
+
+def test_min_sdk_below_24_fails_play_protection(tmp_path):
+    s = run(make(tmp_path, base({"android/variables.gradle": "ext {\n    minSdkVersion = 23\n    targetSdkVersion = 36\n}",
+                                 "android/capacitor-cordova-android-plugins/build.gradle": "minSdkVersion 22"})))
+    f = next(f for f in s.findings if f["check"] == "Play minSdk")
+    assert f["status"] == "fail" and "23" in f["title"]
+
+
+def test_min_sdk_ignores_plugin_modules(tmp_path):
+    s = run(make(tmp_path, base({"android/variables.gradle": "ext {\n    minSdkVersion = 24\n}",
+                                 "android/capacitor-cordova-android-plugins/build.gradle": "minSdkVersion 22"})))
+    assert not any(f["check"] == "Play minSdk" for f in s.findings)
+
+
+def test_release_without_r8_warns(tmp_path):
+    gradle = ("android {\n    signingConfigs {\n        release {\n            storeFile file('x')\n        }\n    }\n"
+              "    buildTypes {\n        release {\n            minifyEnabled false\n        }\n    }\n}")
+    s = run(make(tmp_path, base({"android/app/build.gradle": gradle, "android/variables.gradle": "minSdkVersion = 24"})))
+    assert has(s, "warn", "R8 off")
+
+
+def test_ugc_terms_acknowledged_when_posting_counts(tmp_path):
+    src = ("function WriteReview(){ submitReview() } const avatarUpload = 1\n"
+           "// reportReview flag, blockUser, moderation queue\n"
+           "<p>By posting you agree to our Terms and that your review contains no objectionable or abusive content.</p>")
+    s = run(make(tmp_path, base({"src/WriteReview.tsx": src})))
+    assert not has(s, "fail", "terms (EULA)")
+
+
+def test_audit_docs_are_not_listing_copy(tmp_path):
+    s = run(make(tmp_path, base({"store-assets/REVIEW-COUNCIL.md": "# Council\nAndroid CI fails. TODO fix\n",
+                                 "store-assets/store-listing.md": "## Release plan\n- **Android:** signed AAB to Play\n"})))
+    assert not has(s, "fail", "mentions another platform")
+    assert not has(s, "fail", "placeholder")

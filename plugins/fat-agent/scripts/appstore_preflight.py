@@ -171,6 +171,9 @@ class Scan:
                         or re.search(r"store.?listing|listing|review.?notes|app.?store", os.path.basename(r)):
                     if os.path.basename(r) in ("package.json", "package-lock.json", "readme.md", "claude.md"):
                         continue
+                    # audits, councils, specs and plans describe the app, they are not store copy
+                    if re.search(r"council|audit|spec|plan|research|findings|changelog", os.path.basename(r)):
+                        continue
                     out.append(p)
             self._cache["listing"] = out
         return self._cache["listing"]
@@ -198,6 +201,13 @@ class Scan:
             if ios_only and re.search(r"google|play|android|website|\bweb\b|site", section):
                 continue
             if not fenced_doc:
+                # unfenced markdown mixes copy with working notes: drop plan/status sections and
+                # lines that are plainly about the build or past reviews, not store copy
+                if p.endswith(".md") and (
+                        re.search(r"review|notes|claims|answer|check|privacy|rating|export|plan|release|screenshot|status|"
+                                  r"history|compliance|data safety|workflow|setup|\bci\b", heading)
+                        or re.search(r"rejected|App Review|captured|Codemagic|TestFlight|workflow|versionCode|painted out|\u26a0|\u2192", line)):
+                    continue
                 out.append((i, line))
                 continue
             skip = re.search(r"review|notes|claims|answer|check|privacy|rating|export|count|field", heading)
@@ -464,6 +474,34 @@ class Scan:
             else:
                 self.ok("Play target API", "Play target API policy", f"@capacitor/android {major} targets API {default}")
 
+    def check_android_build(self):
+        """Play: automatic protection needs minSdk 24; release builds without R8 trip the DEX optimisation check."""
+        if not self.has_android():
+            return
+        # the app module and Capacitor's variables.gradle only: bundled plugin modules
+        # (capacitor-cordova-android-plugins and friends) carry their own older minSdk
+        gradle_files = [p for p in self.files()
+                        if re.search(r"(^|/)(app/build\.gradle(\.kts)?|variables\.gradle)$", self.rel(p).replace(os.sep, "/"))
+                        and "/build/" not in self.rel(p).replace(os.sep, "/")]
+        text = "\n".join(self.text(p) for p in gradle_files)
+        mins = [int(v) for v in re.findall(r"minSdk(?:Version)?\s*[=:]?\s*\(?\s*([0-9]{2})\b", text)]
+        if mins and min(mins) < 24:
+            self.fail("Play minSdk", "Play automatic protection", f"minSdk is {min(mins)}; Play refuses the upload below 24",
+                      "raise minSdkVersion to 24 (android/variables.gradle for Capacitor). Play shows how many devices drop off "
+                      "(about 6% of phone models, almost no active users), or turn off automatic protection in App integrity",
+                      priority="P1", lesson="Banh Mi Locator 1.2.2 upload, 5 Dec 2026: 'Play automatic protection requires a minimum "
+                      "SDK version of 24 or higher. The uploaded App Bundle has a minimum SDK version of 23.'")
+        # signingConfigs has a release block too, so look at every one
+        r8_off = any(re.search(r"minifyEnabled\s*(=\s*)?false|isMinifyEnabled\s*=\s*false", m.group(1))
+                     for m in re.finditer(r"release\s*\{(.*?)\n\s*\}", text, re.S))
+        if r8_off:
+            self.warn("Play DEX optimisation", "Play app quality",
+                      "release build has R8 off (minifyEnabled false)",
+                      "set minifyEnabled true (and shrinkResources true) with keep rules for Capacitor plugins, then run the signed "
+                      "release on a device: Play flags apps under 25% obfuscation and limits visibility from Feb 2027",
+                      priority="P2", lesson="Banh Mi Locator, Dec 2026: Play flagged 'DEX code optimization below threshold, "
+                      "obfuscation 1%'. R8 also cut the install from 8.9 MB to 3.4 MB.")
+
     def check_screenshots(self):
         try:
             from PIL import Image
@@ -479,7 +517,7 @@ class Scan:
         shots = []
         for p in self.files():
             r = self.rel(p)
-            if re.search(r"(^|/)(orig|backup|archive|old|raw)(/|$)|-orig\.|\.xcassets/|/res/(drawable|mipmap)|splash|icon", r, re.I):
+            if re.search(r"(^|/|[-_])(orig|originals?|backup|archive|old|raw)(/|$)|-orig\.|\.xcassets/|/res/(drawable|mipmap)|splash|icon", r, re.I):
                 continue
             if re.search(r"screenshot|store-assets|fastlane|metadata|ios", os.path.dirname(r), re.I) and \
                     p.lower().endswith((".png", ".jpg", ".jpeg")) and re.search(r"screen|shot|ios-\d|\d{2}-", os.path.basename(p), re.I):
@@ -652,7 +690,8 @@ class Scan:
         need = {
             "a report or flag control": r"report(Content|Post|User|Message|Abuse)?\b|flag(Content|Post)|reportReason",
             "a block-user control": r"block(ed)?_?users?|blockUser|\bblock\b.*\buser|unblock",
-            "terms (EULA) accepted at sign-up": r"accept(ed)?_?terms|agree(d)?(_to)?_?terms|eula|termsAccepted|accept.*terms of (use|service)",
+            "terms (EULA) accepted at sign-up": r"accept(ed)?_?terms|agree(d)?(_to)?_?terms|eula|termsAccepted|accept.*terms of (use|service)|"
+                                                r"no objectionable|objectionable or abusive|by (posting|submitting|signing up|continuing)[^\n]{0,80}terms",
             "an objectionable-content filter": r"profan|bad-?words|blocklist|banned_?words|moderat|obscen|leo-profanity|content ?filter",
         }
         missing = [k for k, pat in need.items() if not re.search(pat, src, re.I)]
@@ -725,7 +764,26 @@ class Scan:
                           "a remote-URL shell can change after review (2.5.2) and reads as a repackaged website (4.2). Bundle the web "
                           "build, or give the reviewer native value (push, offline, device features) and say in the notes the UI is served live",
                           priority="P1", lesson=lesson)
-        # over-the-air update plugins are a declarative rule (remote-code-live-update)
+        # over-the-air update plugins: the declarative rule (remote-code-live-update) warns on
+        # any platform; an updater that also ships in the iOS binary is a blocker.
+        ota = re.search(r'"(@capgo/capacitor-updater|@capawesome/capacitor-live-update|capacitor-live-update|'
+                        r'@ionic/live-updates|cordova-plugin-ionic)"', self.package_json())
+        if ota and self.has_ios():
+            excluded = False
+            for p in cap_files:
+                t = self.text(p)
+                m = re.search(r"\bios\b\s*[:=]?\s*\{.*?includePlugins\s*[\"']?\s*:\s*\[(.*?)\]", t, re.S)
+                if m and ota.group(1) not in m.group(1):
+                    excluded = True
+            if excluded:
+                self.ok("remote code", "Apple 2.5.2", f"{ota.group(1)} is excluded from the iOS build (ios.includePlugins)")
+            else:
+                self.fail("remote code", "Apple 2.5.2 / 3.3.1(b)",
+                          f"{ota.group(1)} ships in the iOS build: Apple rejects code that can change the app after review",
+                          "exclude it from iOS with ios.includePlugins in capacitor.config (list every other plugin), call it only "
+                          "on Android, make the update server refuse iOS, and add a CI step that fails if it reaches the Podfile",
+                          priority="P0", lesson=lesson + " Fixed in 1.2.2 (Dec 2026) by excluding the Capgo updater from iOS: it had "
+                          "pushed a whole redesign to store installs over the air.")
         hits = []
         for p in self.source_files((".swift", ".m", ".mm")):
             t = self.text(p)
@@ -1096,6 +1154,10 @@ class Scan:
         if android:
             for t in [
                 "Play Console > Policy status: no open issues on the app (target API, gambling, permissions)",
+                "Every testing track (closed Alpha, open, internal) carries the new build or is paused: an old release left "
+                "active on a test track keeps the target-API flag and blocks updates (Banh Mi Locator, Dec 2026)",
+                "Simulated gambling (poker, slots, casino): drop the markets Play restricts from country targeting so the "
+                "policy flag clears (Rise Poker, Nov 2026: Algeria, Iran, Libya, Qatar, Syria, Yemen)",
                 "Data safety matches every SDK (collected AND shared) and the privacy policy",
                 "App content: App access (demo credentials), Ads, Content rating, Target audience, News, Health, Financial features",
                 "Trader status declared (required for all developers by February 2027 or apps are removed)",
@@ -1106,7 +1168,7 @@ class Scan:
 
     # -------------------------------------------------------------------- run
     def run(self):
-        for fn in (self.check_usage_strings, self.check_ios_build_floor, self.check_android_target_sdk,
+        for fn in (self.check_usage_strings, self.check_ios_build_floor, self.check_android_target_sdk, self.check_android_build,
                    self.check_export_compliance, self.check_privacy_manifest, self.check_app_icon, self.check_screenshots,
                    self.check_listing, self.check_account_deletion, self.check_sign_in_with_apple, self.check_donations,
                    self.check_ugc, self.check_ads_and_att, self.check_remote_code, self.check_demo_account,

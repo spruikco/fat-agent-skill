@@ -26,7 +26,7 @@ Rejections are pulled from App Store Connect (App Review messages) and Play Cons
 | 2 Sep | Manager 11 1.0.1 (22) | 2.1(a) | Agree button unresponsive after sign-in (review account pinned to "terms not accepted") | live: demo account walk-through |
 | 2 Sep | Manager 11 1.0.1 (22) | 1.5 | Support URL pointed at in-game forums | `support URL` |
 | 22 Sep | Banh Mi Locator 1.1.4 (56) | 3.1.1 | **Repeat.** Tip link again | `tip jar` |
-| 22 Sep | Banh Mi Locator 1.1.4 (56) | 2.5.2 | Code able to change behaviour after review. Came with an Extended Review warning | `remote code`, `remote-code-live-update` |
+| 22 Sep | Banh Mi Locator 1.1.4 (56) | 2.5.2 | Code able to change behaviour after review. Came with an Extended Review warning. Cause (found 5 Dec): the self-hosted Capgo updater, which later pushed a whole redesign (1.2.2) to store installs over the air. Fixed in 1.2.2 by excluding it from iOS (`ios.includePlugins`), refusing iOS on the update server and a CI guard on the Podfile | `remote code` (P0 when the updater ships in the iOS build), `remote-code-live-update` |
 | 30 Sep | CastAway 1.0.0 (106) | 2.1 | Information Needed: demo video on a physical iPhone showing every feature and permission prompt. Sat unanswered for five weeks | `demo video` |
 | 16 Nov | Manager 11 1.0.4 | 2.3.6 | Automated: the build had AdMob, the age rating said no advertising | `ads` live check |
 | 26 Nov | Manager 11 1.0.6 (27) | 2.1(a) | Reviewer asked for a code: the demo account's email was unconfirmed | `demo account` |
@@ -42,8 +42,10 @@ Ten of the eleven Apple rejections that list a review device name an **iPad Air 
 |---|---|---|---|---|
 | 8 Aug | Manager 11 | Misleading Claims | CI-generated android/ shipped the default Capacitor icon | `store parity` |
 | 13 Aug | Client incident app | User Data (Data safety) | GA4 sent an IP-derived approximate location the form did not declare | `privacy labels` live check |
-| 31 Aug onwards | Banh Mi Locator | Target API | Updates rejected until the app targets API 36 (still open Dec 2026) | `Play target API` (P0) |
-| 17 Nov | Poker app | Real-Money Gambling, Games and Contests | Restricted in some countries | `gambling and contests` |
+| 31 Aug onwards | Banh Mi Locator | Target API | Updates rejected until the app targets API 36. The production build already targeted 36; an old 1.0.0 release left active on the closed testing (Alpha) track kept the flag alive. Fixed 5 Dec by putting 1.2.2 on both tracks | `Play target API` (P0), test-track live check |
+| 5 Dec | Banh Mi Locator | Play automatic protection | Upload refused: automatic protection needs minSdk 24, the bundle had 23 | `Play minSdk` |
+| Dec | Banh Mi Locator | App quality (DEX optimisation) | Obfuscation at 1%, below Play's 25% threshold; visibility limited from Feb 2027. R8 on also cut the install from 8.9 MB to 3.4 MB | `Play DEX optimisation` |
+| 17 Nov | Poker app | Real-Money Gambling, Games and Contests | Simulated gambling blocked in Algeria, Iran, Libya, Qatar, Syria and Yemen. Cleared by dropping those markets from country targeting | `gambling and contests`, live check |
 
 ## Other expensive lessons (not rejections, same cost)
 
