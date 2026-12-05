@@ -83,7 +83,7 @@ html,body{overflow-x:clip}
 
 def nav(active):
     items = [("/#evidence", "What he checks", "home"), ("/#platforms", "Platforms", "home"),
-             ("/security/", "Security", "security"), ("/design/", "Design", "design"), ("/dossier/", "Full dossier", "dossier"),
+             ("/security/", "Security", "security"), ("/design/", "Design", "design"), ("/app-store/", "App Store", "app-store"), ("/dossier/", "Full dossier", "dossier"),
              ("/#casework", "Case files", "home"), ("/pricing/", "Pricing", "pricing"), ("/#install", "Install", "home"),
              ("/login", "Log in", "login")]
     links = "\n      ".join(
@@ -378,7 +378,7 @@ def build_home():
   </section>
 """
     main = main.replace('  <section id="casework"', extra + '  <section id="casework"', 1)
-    main = main.replace('  <section id="casework"', DESIGN_HOME + '  <section id="casework"', 1)
+    main = main.replace('  <section id="casework"', DESIGN_HOME + APPSTORE_HOME + '  <section id="casework"', 1)
     main = main.replace('  <section id="install"', HQ_SECTION + '  <section id="install"', 1)
     return doc("FAT Agent: free SEO and security auditor for Claude Code",
                "FAT Agent audits your website inside Claude Code: Google spam policies, SEO, security, accessibility and speed, then fixes what it finds. Free and open source.",
@@ -656,6 +656,104 @@ DESIGN_HOME = """
 """
 
 
+
+# ------------------------------------------------------------------ app store
+APPSTORE = """
+  <section class="page-hero" aria-labelledby="app-title">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">App Store department</p>
+        <h1 id="app-title">Rejected once.<span class="red">Never twice.</span></h1>
+        <p class="lede">Every App Store and Google Play rejection costs a review cycle, and Apple starts adding Extended Review warnings when the same problem comes back. FAT App Store reads what the reviewers already said, scans your app for every rejection we have had, and hands you the console checks no script can see.</p>
+        <div class="counters" aria-label="At a glance">
+          <span><b>24</b>real rejections logged</span><span><b>__APPCHECKS__</b>checks</span><span><b>iOS + Play</b>one pass</span>
+        </div>
+      </div>
+      <img class="sticker" src="/assets/scenes/pose-thumbs.png" alt="FAT Agent giving a thumbs up" width="220" height="510">
+    </div>
+  </section>
+
+  <section aria-labelledby="app-log">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">The rejection log</p>
+        <h2 id="app-log">Every check has a scar behind it.</h2>
+        <p>Nothing here came from a blog post. Each check exists because one of our apps, or a client's, was sent back. A third of our 2026 rejections were repeats. That is the bit this department fixes.</p>
+      </div>
+      <div class="table-box">
+        <table class="sev">
+          <thead><tr><th>Guideline</th><th>What Apple or Google said</th><th>What he checks now</th></tr></thead>
+          <tbody>
+            <tr><td><span class="stamp p0">3.1.1</span></td><td>A "buy us a coffee" tip link is a digital purchase. Rejected, fixed, then rejected again a month later.</td><td>Tip and donation links anywhere in shipped code, unless hidden on native</td></tr>
+            <tr><td><span class="stamp p0">1.2</span></td><td>Chat and forums with no terms, filter, report or block. Twice.</td><td>Any user content surface without all four precautions</td></tr>
+            <tr><td><span class="stamp p0">2.1(a)</span></td><td>The app crashed when the reviewer tapped Take Photo.</td><td>Every API that needs a usage string, including ones a third-party SDK needs</td></tr>
+            <tr><td><span class="stamp p1">2.1</span></td><td>"We need a demo video on a physical iPhone."</td><td>Cast, Bluetooth and local-device apps with no video link in the review notes</td></tr>
+            <tr><td><span class="stamp p1">2.1</span></td><td>The reviewer was asked for a six-digit code.</td><td>Sign-in with OTP or email verification and no exemption in the notes</td></tr>
+            <tr><td><span class="stamp p1">2.1</span></td><td>The tracking prompt never showed on iPad.</td><td>An ATT request hidden behind a phone check, a sign-in or an ad banner</td></tr>
+            <tr><td><span class="stamp p1">2.3.6</span></td><td>The build had ads, the age rating said it didn't.</td><td>Any ads SDK, with the exact age rating, privacy label and Play answers it needs</td></tr>
+            <tr><td><span class="stamp p1">5.2.1</span></td><td>Content resembling FIFA. The evidence was our own old screenshots.</td><td>Protected brands and events in the listing and the UI</td></tr>
+            <tr><td><span class="stamp p1">2.3.10</span></td><td>Metadata that mentions another platform. Twice.</td><td>Android and Google Play in iOS copy, reading only the store copy</td></tr>
+            <tr><td><span class="stamp p1">2.3.7</span></td><td>"Free" in the subtitle.</td><td>Prices and "free" in the name, subtitle and keywords</td></tr>
+            <tr><td><span class="stamp p1">2.5.2</span></td><td>Code that can change the app after review, with an Extended Review warning.</td><td>Remote-URL shells, live-update plugins, remote scripts, dlopen and eval</td></tr>
+            <tr><td><span class="stamp p1">1.5</span></td><td>The Support URL went to a forum.</td><td>The support page actually shows a way to contact you</td></tr>
+            <tr><td><span class="stamp p0">Play</span></td><td>Updates blocked until the app targets API 36.</td><td>targetSdk, including what a CI-generated Capacitor project will ship</td></tr>
+            <tr><td><span class="stamp p1">Play</span></td><td>An undeclared approximate location from analytics. Restricted for gambling. The default robot icon.</td><td>Data safety per SDK, gambling and contests, icon and splash generation in CI</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="casefile" aria-labelledby="app-method">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">Method</p>
+        <h2 id="app-method">Read. Scan. Check. Learn.</h2>
+        <p>A clean scan is necessary, not sufficient. Reviewers see what is uploaded in the console, on an iPad, with a fresh demo account.</p>
+      </div>
+      <div class="rules">
+        <div class="rule"><h3>Read</h3><p>Open App Review and Play Policy status first. Never resubmit over a message nobody answered.</p></div>
+        <div class="rule"><h3>Scan</h3><p>One command over the project: usage strings, privacy manifest, SDK floors, target API, icon, screenshots, listing copy, payments, user content, ads, remote code, demo account, CI.</p></div>
+        <div class="rule"><h3>Check</h3><p>The live list: Media Manager on every size and locale, age rating, privacy labels, IAP states, review notes read back, trader status. Then walk the app on an iPad.</p></div>
+        <div class="rule"><h3>Learn</h3><p>A new rejection becomes a rule in a JSON file before the fix ships, so it can never cost a review cycle twice. Private lessons stay in your own file.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="app-run">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="eyebrow">On the case</p>
+        <h2 id="app-run">Point him at your app.</h2>
+        <p>Run <code>/fat-appstore</code> in the app's folder, or <code>python scripts/appstore_preflight.py path/to/app</code>. Capacitor, Expo, React Native, Flutter, Swift and Kotlin projects all work; hybrid apps get the deepest scan.</p>
+      </div>
+    </div>
+  </section>
+"""
+
+
+def build_appstore():
+    return doc("FAT App Store: catch App Store and Play rejections before you submit",
+               "FAT App Store checks an iOS or Android app against every rejection we have had: usage strings, tip links, user content, trademarks, ATT, remote code, demo accounts and Play target API, plus the live console checklist.",
+               "app-store", APPSTORE + INSTALL)
+
+
+APPSTORE_HOME = """
+  <section aria-labelledby="appstore-title">
+    <div class="wrap">
+      <div class="split">
+        <div class="sec-head">
+          <p class="eyebrow">New department</p>
+          <h2 id="appstore-title">He has read every rejection.</h2>
+          <p>Shipping an app too? FAT App Store scans the project for every App Store and Google Play rejection we have had: the tip link that came back twice, chat with no report button, a tracking prompt that never showed on iPad, "free" in the subtitle. Each new rejection becomes a rule, so it never costs a review cycle again.</p>
+          <div class="cta-row"><a class="cta" href="/app-store/">Open the rejection file</a><a class="cta ghost" href="/#install">Run /fat-appstore</a></div>
+        </div>
+        <img class="sticker" src="/assets/scenes/pose-thumbs.png" alt="FAT Agent giving a thumbs up" width="220" height="510" loading="lazy" style="justify-self:center;width:min(100%,260px);height:auto">
+      </div>
+    </div>
+  </section>
+"""
+
 # ------------------------------------------------------------------ dossier
 GROUPS = [
     ("Google's rulebook", ["google_guidelines.py"], "Spam policies and current Search guidance."),
@@ -675,6 +773,7 @@ GROUPS = [
     ("E-commerce", ["ecommerce.py"], "Product pages and store trust."),
     ("International", ["i18n.py"], "Languages and hreflang."),
     ("Search Console and data", ["gsc_health.py", "update_impact.py", "jev.py"], "Google's own data, update timing and model-verified triage."),
+    ("App Store and Google Play", ["appstore_preflight.py", "appstore_rules.json"], "Every rejection we have had, checked before you submit."),
 ]
 
 
@@ -740,6 +839,7 @@ def finding_titles(fname):
     raw += re.findall(r'"title"\s*:\s*f?"([^"]{6,140})"', s)
     raw += [m[2] for m in re.findall(r'\(\s*"([a-z_0-9]+)",\s*"(P\d)",\s*"([^"]{6,140})"', s)]
     raw += re.findall(r'_finding\(\s*(?:"P\d"|[^,]+),\s*f?"([^"]{6,140})"', s)
+    raw += re.findall(r'self\.(?:fail|warn)\(\s*"[^"]+",\s*"[^"]+",\s*f?"([^"]{6,140})"', s)
     out = []
     for t in raw:
         t = re.sub(r"\{[^}]*\}?|%[sd]", "…", t)
@@ -749,6 +849,12 @@ def finding_titles(fname):
         if t.endswith("…") and len(t) < 12:
             continue
         t = readable(t)
+        if fname.startswith("appstore"):
+            # positional titles lose their live values; keep only the ones that still read
+            t = re.sub(r"\s{2,}", " ", t).strip()
+            if re.search(r"Pillow|JSON|regex|^crashed$|^[/@]|^is |^loads |\s,|\b(below|from|Xcode \+|>=)\s*$|\bneeds ,|\bpins Xcode ;|^app touches but", t) \
+                    or not t.isascii():
+                continue
         if t and t not in out:
             out.append(t)
     return out
@@ -790,7 +896,7 @@ def build_dossier():
       <div class="dossier-grid">
 {chr(10).join(cards)}
       </div>
-      <p class="src" style="color:var(--chrome-dim);margin-top:28px">Generated from the finding titles in the plugin source on every build. Some titles include the specific value found, shown here as "…". Design taste is judged, not pattern-matched, so it is not in this list: see <a href="/design/">the design file</a>.</p>
+      <p class="src" style="color:var(--chrome-dim);margin-top:28px">Generated from the finding titles in the plugin source on every build. Some titles include the specific value found, shown here as "…". Design taste is judged, not pattern-matched, so it is not in this list: see <a href="/design/">the design file</a>. App submissions have their own <a href="/app-store/">rejection file</a>.</p>
     </div>
   </section>
 """
@@ -828,7 +934,7 @@ PRIVACY = """
 """
 
 
-PAGES = ("index.html", "security/index.html", "design/index.html", "dossier/index.html", "privacy/index.html", "pricing/index.html")
+PAGES = ("index.html", "security/index.html", "design/index.html", "app-store/index.html", "dossier/index.html", "privacy/index.html", "pricing/index.html")
 
 CSP = "; ".join([
     "default-src 'self'",
@@ -877,11 +983,13 @@ HEADERS_FILE = f"""/*
 
 def main():
     os.makedirs(os.path.join(DIST, "assets"), exist_ok=True)
-    for sub in ("security", "design", "dossier", "privacy", "pricing"):
+    for sub in ("security", "design", "app-store", "dossier", "privacy", "pricing"):
         os.makedirs(os.path.join(DIST, sub), exist_ok=True)
     open(os.path.join(DIST, "index.html"), "w", encoding="utf-8").write(build_home())
     open(os.path.join(DIST, "security", "index.html"), "w", encoding="utf-8").write(build_security())
     open(os.path.join(DIST, "design", "index.html"), "w", encoding="utf-8").write(build_design())
+    open(os.path.join(DIST, "app-store", "index.html"), "w", encoding="utf-8").write(
+        build_appstore().replace("__APPCHECKS__", str(len(finding_titles("appstore_preflight.py")) + len(finding_titles("appstore_rules.json")))))
     dossier, total = build_dossier()
     open(os.path.join(DIST, "dossier", "index.html"), "w", encoding="utf-8").write(dossier)
     open(os.path.join(DIST, "pricing", "index.html"), "w", encoding="utf-8").write(
@@ -933,7 +1041,7 @@ def main():
             txt = re.sub(r'url\((/?assets/scenes/[a-z-]+)\.jpg\)', r"url(\1.webp)", txt)
         open(path, "w", encoding="utf-8").write(txt)
     today = datetime.date.today().isoformat()
-    urls = ["/", "/security/", "/design/", "/dossier/", "/pricing/", "/privacy/"]
+    urls = ["/", "/security/", "/design/", "/app-store/", "/dossier/", "/pricing/", "/privacy/"]
     open(os.path.join(DIST, "sitemap.xml"), "w", encoding="utf-8").write(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         + "".join(f"  <url><loc>{SITE}{u}</loc><lastmod>{today}</lastmod></url>\n" for u in urls) + "</urlset>\n")

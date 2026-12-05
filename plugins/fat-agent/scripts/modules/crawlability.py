@@ -18,6 +18,7 @@ Site-wide orphan/click-depth scoring needs a full crawl — drive that from
 from __future__ import annotations
 
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -143,17 +144,23 @@ class CrawlabilityModule(AuditModule):
                 base + "/robots.txt", headers={"User-Agent": "fat-agent-crawl/1.0"}
             )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
+                self._robots_status = resp.status
                 return (
                     resp.read().decode("utf-8", errors="replace")
                     if resp.status == 200
                     else None
                 )
+        except urllib.error.HTTPError as exc:
+            self._robots_status = exc.code
+            return None
         except Exception:
             return None
 
     def analyse(self, html: str, url: str = "", headers: dict = None, **kwargs) -> dict:
         robots_txt = kwargs.get("robots_txt")
-        if robots_txt is None and url:
+        # HTTP status of /robots.txt; tests inject ``robots_status``.
+        self._robots_status = kwargs.get("robots_status")
+        if robots_txt is None and url and self._robots_status is None:
             robots_txt = self._fetch_robots(url)
         base = (
             "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(url)) if url else ""
@@ -164,6 +171,7 @@ class CrawlabilityModule(AuditModule):
             "pagination": pagination_signals(html),
             "faceted_link_count": faceted_links(html),
             "js_only_nav": js_only_nav(html),
+            "robots_status": self._robots_status,
         }
 
     def score(self, analysis: dict) -> dict:
@@ -194,6 +202,18 @@ class CrawlabilityModule(AuditModule):
         return {"total": total, "max": 100, "details": details}
 
     def _findings(self, a: dict):
+        status = a.get("robots_status")
+        if isinstance(status, int) and (status == 429 or status >= 500):
+            self.add_finding(
+                priority="P1",
+                title=f"robots.txt answers HTTP {status} (crawling may pause)",
+                description="Google treats a 429 or 5xx on robots.txt as a server problem "
+                "and can stop crawling the whole site until it recovers (robots.txt docs, "
+                "updated 2 Dec 2026). Long-running errors can drop pages from the index.",
+                fix="Serve /robots.txt with 200 (or 404 if you have none) and exempt it from "
+                "rate limiting, WAF challenges and bot protection.",
+                effort="low",
+            )
         if a["blocked_assets"]:
             kinds = ", ".join(sorted({k for k, _ in a["blocked_assets"]}))
             self.add_finding(

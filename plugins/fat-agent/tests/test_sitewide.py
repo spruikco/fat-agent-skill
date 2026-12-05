@@ -89,6 +89,26 @@ class TestChecks:
         findings = {f["key"]: f for f in run_checks(con)}
         assert findings["server_5xx"]["priority"] == "P0"
 
+    def test_error_message_served_as_200_is_p0(self):
+        con = _db()
+        _page(con, "https://e.com/ok", main_excerpt="Welcome to the club directory")
+        _page(
+            con,
+            "https://e.com/boom",
+            title=None,
+            main_excerpt="Fatal error : Allowed memory size of 134217728 bytes "
+            "exhausted (tried to allocate 2621440 bytes) in /home/x/a.php on line 83",
+        )
+        findings = {f["key"]: f for f in run_checks(con)}
+        hit = findings["error_pages_200"]
+        assert hit["priority"] == "P0" and hit["count"] == 1
+        assert "1 of 2 HTML responses (50%)" in hit["description"]
+
+    def test_article_about_fatal_errors_is_not_an_error_page(self):
+        con = _db()
+        _page(con, "https://e.com/blog", main_excerpt="How to fix a PHP fatal error")
+        assert "error_pages_200" not in _keys(run_checks(con))
+
     def test_duplicate_title_only_counts_indexable(self):
         con = _db()
         _page(con, "https://e.com/a", title="Same")

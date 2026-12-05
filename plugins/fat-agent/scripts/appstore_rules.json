@@ -1,0 +1,120 @@
+{
+  "_about": "Declarative App Store / Google Play lessons for appstore_preflight.py. When a rejection teaches something a regex can catch, add a rule here (or in a private lessons file, see --lessons) so it never costs a review cycle twice. Fields: id, guideline, scope (listing | source | ui | config | any), pattern (Python regex, case-insensitive), unless (optional regex; if it matches the same file the hit is skipped), status (fail | warn), priority (P0 to P3), title, fix, lesson. Keep client names out of this public file.",
+  "rules": [
+    {
+      "id": "ip-trademarks-listing",
+      "guideline": "Apple 5.2.1 / Play IP policy",
+      "scope": "listing",
+      "pattern": "\\b(FIFA|UEFA|World Cup|Premier League|Champions League|La Liga|Serie A|Bundesliga|EA Sports|EA FC|NBA|NFL|MLB|NHL|AFL|NRL|A-League|Wimbledon|Roland[- ]Garros|US Open|Australian Open|ATP Tour|WTA|Olympic|Pok[eé]mon|Disney|Marvel|Nintendo|PlayStation|Xbox|Formula ?1|F1)\\b",
+      "status": "fail",
+      "priority": "P1",
+      "title": "store listing names a protected brand or event",
+      "fix": "remove the trademark from the name, subtitle, keywords, description, promo text AND every screenshot, or hold written authorisation and attach it in App Review notes",
+      "lesson": "Manager 11 rejected twice under 5.2.1 (24 and 26 Aug 2026): content resembling FIFA, and the second time the evidence was our own World Cup screenshots still in Media Manager after the app was cleaned. A football tipping app was rejected for the same on 21 Jul 2026."
+    },
+    {
+      "id": "ip-trademarks-ui",
+      "guideline": "Apple 5.2.1",
+      "scope": "ui",
+      "pattern": "\\b(FIFA|UEFA|World Cup|Premier League|Champions League|EA Sports|EA FC|Wimbledon|Roland[- ]Garros|Olympic|Pok[eé]mon)\\b",
+      "status": "warn",
+      "priority": "P1",
+      "title": "user-facing source names a protected brand or event",
+      "fix": "rename in the UI (and any seeded data or images), or document authorisation in the review notes",
+      "lesson": "Manager 11 and a football tipping app, Jul to Aug 2026 (5.2.1)."
+    },
+    {
+      "id": "price-in-name-subtitle",
+      "guideline": "Apple 2.3.7",
+      "scope": "listing-short",
+      "pattern": "\\bfree\\b|\\$ ?\\d|\\d+ ?% ?off|\\bdiscount|\\bsale\\b|\\bcheap\\b|\\bno cost\\b|\\bbest price",
+      "status": "fail",
+      "priority": "P1",
+      "title": "app name, subtitle or keywords mention price or 'free'",
+      "fix": "drop price and 'free' wording from the name, subtitle and keywords; pricing belongs in the description at most",
+      "lesson": "A poker app was rejected under 2.3.7 on 30 Nov 2026 because the subtitle said it was free. Apple treats 'free' and discounts as a price reference."
+    },
+    {
+      "id": "third-party-platforms-listing",
+      "guideline": "Apple 2.3.10",
+      "scope": "listing-ios",
+      "pattern": "Google Play|Play Store|\\bAndroid\\b|Samsung|Huawei|Galaxy Store|Get it on",
+      "status": "fail",
+      "priority": "P1",
+      "title": "iOS listing mentions another platform",
+      "fix": "remove Android / Google Play references from iOS metadata and screenshots (keep them in the Play listing only)",
+      "lesson": "Banh Mi Locator rejected twice under 2.3.10 (4 and 12 Aug 2026) and a football tipping app once (21 Jul 2026) for third-party platform references."
+    },
+    {
+      "id": "third-party-platforms-ui",
+      "guideline": "Apple 2.3.10",
+      "scope": "ui",
+      "pattern": "Google Play|Play Store|Get it on Google|available on Android|on Android and iOS|iOS and Android|Android app",
+      "unless": "isNativePlatform\\(\\)|getPlatform\\(\\)|Platform\\.OS|isAndroid|platform ?=== ?['\"]android",
+      "status": "warn",
+      "priority": "P2",
+      "title": "app UI mentions Android or Google Play without a platform guard",
+      "fix": "show store badges and Android wording only on web or Android (guard with the platform check)",
+      "lesson": "Banh Mi Locator, Aug 2026 (2.3.10): 'the app OR metadata' includes in-app text.",
+      "platform": "ios"
+    },
+    {
+      "id": "remote-code-live-update",
+      "guideline": "Apple 2.5.2 / 3.3.1(b)",
+      "scope": "config",
+      "pattern": "@capgo/capacitor-updater|capacitor-live-update|@capawesome/capacitor-live-update|cordova-hot-code-push|react-native-code-push|appcenter-codepush|@ionic/live-updates|cordova-plugin-ionic",
+      "status": "warn",
+      "priority": "P1",
+      "title": "over-the-air update plugin in the build",
+      "fix": "Apple allows downloaded interpreted code only if it does not change the app's primary purpose; disclose it in the review notes, or remove the plugin for store builds",
+      "lesson": "Banh Mi Locator 22 Sep 2026: 2.5.2 rejection for code that can change behaviour after review, with an Extended Review warning for repeat submissions."
+    },
+    {
+      "id": "anti-steering",
+      "guideline": "Apple 3.1.1 / 3.1.3",
+      "scope": "ui",
+      "pattern": "buy (it )?on (the |our )?website|purchase (it )?on (the |our )?website|subscribe on (the |our )?website|checkout\\.stripe\\.com|buy\\.stripe\\.com|/pricing\\b",
+      "unless": "isNativePlatform\\(\\)|Platform\\.OS|getPlatform\\(\\)|storefront ?=== ?['\"]USA",
+      "status": "warn",
+      "priority": "P1",
+      "title": "native-reachable UI points users to buy outside In-App Purchase",
+      "fix": "sell digital goods with IAP on iOS, hide web purchase links on native (outside the US storefront link-out allowance)",
+      "lesson": "Manager 11 Season Pass, 19 Nov 2026: 'buy on the website' copy shown to iPhone users before the IAP existed. Banh Mi Locator was rejected twice for an external tip link (3.1.1, 28 Aug and 22 Sep 2026)."
+    },
+    {
+      "id": "tel-star-hash",
+      "guideline": "Apple 2.1 functionality",
+      "scope": "source",
+      "pattern": "tel:[^\"'\\s]*[*#]",
+      "status": "warn",
+      "priority": "P2",
+      "title": "tel: link with * or # (iOS refuses to dial it)",
+      "fix": "remove USSD/star codes from tel: links or show the number as text on iOS",
+      "lesson": "A client NZ app, Oct 2026: the call button silently did nothing on iPhone."
+    },
+    {
+      "id": "testflight-no-groups",
+      "guideline": "TestFlight",
+      "scope": "ci",
+      "pattern": "submit_to_testflight:\\s*true",
+      "unless": "beta_groups",
+      "status": "warn",
+      "priority": "P3",
+      "title": "Codemagic submits to TestFlight without beta_groups",
+      "fix": "add beta_groups (and Test Information in App Store Connect) or the step reports failure even when internal testers got the build",
+      "lesson": "Lead16 (2 Aug 2026) and Appening (Dec 2026)."
+    },
+    {
+      "id": "apk-only-release",
+      "guideline": "Play submission",
+      "scope": "ci",
+      "pattern": "assembleRelease",
+      "unless": "bundleRelease",
+      "status": "warn",
+      "priority": "P2",
+      "title": "release workflow builds an APK but no AAB",
+      "fix": "Play production needs an Android App Bundle: run bundleRelease",
+      "lesson": "A client shop app, Nov 2026: a sideload APK is not an AAB."
+    }
+  ]
+}

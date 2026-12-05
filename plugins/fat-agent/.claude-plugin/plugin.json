@@ -1,7 +1,7 @@
-﻿{
+{
   "name": "fat-agent",
-  "version": "3.14.1",
-  "description": "FAT Agent with Superpowers (Fix, Audit, Test): modular post-launch QA audit with 23 modules incl. SEO, Google Guidelines (spam policies + doorway detection), E-E-A-T & Trust, AI Search/GEO, Technical SEO, Crawlability, Content-Depth, Local SEO, E-commerce, Video, Schema, GSC behavioural & redirect analysis, plus FAT Design, a six-lens design-taste audit (/fat-design).",
+  "version": "3.16.0",
+  "description": "FAT Agent with Superpowers (Fix, Audit, Test): modular post-launch QA audit with 23 modules incl. SEO, Google Guidelines (spam policies + doorway detection), E-E-A-T & Trust, AI Search/GEO, Technical SEO, Crawlability, Content-Depth, Local SEO, E-commerce, Video, Schema, GSC behavioural & redirect analysis, plus FAT Design, a six-lens design-taste audit (/fat-design), and FAT App Store, an iOS and Google Play pre-submission audit built from real rejections (/fat-appstore).",
   "author": {
     "name": "Spruik Co",
     "url": "https://github.com/spruikco"
@@ -10,10 +10,12 @@
   "homepage": "https://github.com/spruikco/fat-agent-skill",
   "skills": [
     "./skills/fat-agent",
-    "./skills/fat-design"
+    "./skills/fat-design",
+    "./skills/fat-appstore"
   ],
   "commands": [
     "./commands/fat-audit.md",
-    "./commands/fat-design.md"
+    "./commands/fat-design.md",
+    "./commands/fat-appstore.md"
   ]
 }

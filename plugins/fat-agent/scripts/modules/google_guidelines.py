@@ -79,9 +79,26 @@ _AI_LEAK_RE = re.compile(
     r"as an ai (?:language )?model|as of my (?:last )?knowledge cutoff|"
     r"i (?:cannot|can't) browse the internet|regenerate response|"
     r"\[(?:insert|your|company|business) [^\]]{1,40}\]|"
-    r"\[(?:city|suburb|location|keyword|business name)\]|\{\{\s*[a-z_]+\s*\}\}",
+    r"\[(?:city|suburb|location|keyword|business name)\]",
     re.IGNORECASE,
 )
+# An unfilled {{ placeholder }} is the same signal, unless the page is a
+# client-rendered template (Vue, Angular, Alpine, Handlebars), where mustache
+# tags in the served HTML are the framework's own syntax, not leaked copy.
+_MUSTACHE_RE = re.compile(r"\{\{\s*[a-z_]+\s*\}\}", re.IGNORECASE)
+_CLIENT_TEMPLATE_RE = re.compile(
+    r"\sv-(?:if|for|model|show|cloak|bind|on)|\s(?:x-data|ng-app|ng-controller)|"
+    r"text/x-(?:template|handlebars)|\{\{\s*[a-z_$][\w$]*\.[\w$.]+\s*\}\}",
+    re.IGNORECASE,
+)
+
+
+def _has_ai_leak(html: str) -> bool:
+    text = _visible_text(html)
+    if _AI_LEAK_RE.search(text):
+        return True
+    return bool(_MUSTACHE_RE.search(text)) and not _CLIENT_TEMPLATE_RE.search(html)
+
 # Generic filler phrasing that clusters in low-effort generated copy. One hit is
 # nothing; several distinct ones on one page is a pattern worth a human look.
 _FILLER_PHRASES = [
@@ -122,6 +139,14 @@ _BACK_HIJACK_RE = re.compile(
     r"addEventListener\(\s*['\"]popstate['\"][^;]{0,400}?"
     r"(?:location(?:\.href)?\s*=|location\.(?:replace|assign)\(|window\.open\()|"
     r"onpopstate\s*=[^;]{0,400}?(?:location(?:\.href)?\s*=|location\.(?:replace|assign)\()",
+    re.IGNORECASE | re.DOTALL,
+)
+# Opening an external app from popstate is out of scope of the policy
+# (back button hijacking FAQ, 23 Nov 2026), so app-scheme handoffs aren't flagged.
+_APP_HANDOFF_RE = re.compile(
+    r"popstate[^;]{0,400}?location(?:\.href)?\s*(?:=|\.replace\(|\.assign\()\s*['\"]"
+    r"(?:intent:|itms-apps:|itms-services:|market:|(?!https?:|javascript:|data:)"
+    r"[a-z][a-z0-9+.-]{1,30}://)",
     re.IGNORECASE | re.DOTALL,
 )
 _PUSHSTATE_RE = re.compile(r"history\.(?:pushState|replaceState)\s*\(", re.IGNORECASE)
@@ -395,12 +420,24 @@ class GoogleGuidelinesModule(AuditModule):
             "place_list_max": place_list_runs(body),
             "hidden_text_words": _hidden_text_words(html),
             "sneaky_redirect": bool(_SNEAKY_COND_RE.search(scripts)),
-            "back_button_hijack": bool(_BACK_HIJACK_RE.search(scripts)),
+            "back_button_hijack": bool(_BACK_HIJACK_RE.search(scripts))
+            and not _APP_HANDOFF_RE.search(scripts),
+            "favorites_button": bool(
+                re.search(r"google-favorites-btn", html, re.IGNORECASE)
+            ),
+            "legacy_preferred_source_button": bool(
+                re.search(r"google-add-preferred-source-btn", html, re.IGNORECASE)
+            ),
+            "underscore_slug": bool(
+                re.search(r"[a-z0-9]_[a-z0-9]", path.rsplit(".", 1)[0], re.IGNORECASE)
+            )
+            if path
+            else False,
             "history_push_calls": pushes,
             "body_robots_noindex": any("noindex" in t.lower() for t in body_robots),
             "body_robots_meta": len(body_robots),
             "html_bytes": len(html.encode("utf-8", "replace")),
-            "ai_leak": bool(_AI_LEAK_RE.search(_visible_text(html))),
+            "ai_leak": _has_ai_leak(html),
             "filler_hits": filler_hits,
             "retired_rich_results": retired,
             "search_action": has_search_action,
@@ -483,8 +520,9 @@ class GoogleGuidelinesModule(AuditModule):
                 description="An inline script listens for popstate (the back button) and "
                 "redirects or opens a new page instead of letting the user leave. Google "
                 "added back button hijacking to its spam policies in April 2026 and has "
-                "enforced it since 15 June 2026. Check ad and 'recommended content' "
-                "scripts too; they're the usual source.",
+                "enforced it since 15 June 2026. Third-party ad code is in scope when it "
+                "causes the behaviour (FAQ, 23 Nov 2026), so check ad and 'recommended "
+                "content' scripts too; they're the usual source.",
                 fix="Remove the popstate redirect and any history.pushState calls that "
                 "run without a user action.",
                 effort="low",
@@ -498,6 +536,28 @@ class GoogleGuidelinesModule(AuditModule):
                 "entries on load so Back doesn't leave the site is back button hijacking "
                 "under the June 2026 spam policy.",
                 fix="Confirm every pushState runs only on genuine navigation.",
+                effort="low",
+            )
+        if a.get("legacy_preferred_source_button") and not a.get("favorites_button"):
+            self.add_finding(
+                priority="P3",
+                title="Google 'Preferred source' button uses the old name",
+                description="Google renamed Preferred sources to Favorites (Dec 2026). The "
+                "legacy google-add-preferred-source-btn still works, but the new "
+                "google-favorites-btn (data-label default, source or creator) and the "
+                "google.com/preferences/favorites?q= deeplink are now the documented forms.",
+                fix="Swap to the google-favorites-btn markup and update any 'add us as a "
+                "preferred source' copy and links.",
+                effort="low",
+            )
+        if a.get("underscore_slug"):
+            self.add_finding(
+                priority="P3",
+                title="URL uses underscores between words",
+                description="Google's URL structure guidance (updated 23 Oct 2026) asks for "
+                "hyphens, not underscores, to separate words.",
+                fix="Use hyphens in new URLs. Only change existing URLs with a 301 and a "
+                "reason; the gain is small.",
                 effort="low",
             )
         if a.get("body_robots_noindex"):

@@ -458,7 +458,8 @@ class PageParser(HTMLParser):
             self._skip_depth += 1
         elif tag == "html":
             self.html_lang = (a.get("lang") or "").strip() or None
-        elif tag == "title":
+        elif tag == "title" and not self._skip_depth:
+            # an inline <svg><title> is an icon label, not the page title
             self.in_title = True
         elif tag == "meta":
             name = a.get("name", "").lower()

@@ -56,6 +56,10 @@ GOOGLE_UPDATES = [
     ("May 2026 core update", "2026-05-21", 12, "core"),
     ("June 2026 spam update", "2026-06-24", 2, "spam"),
     ("August 2026 spam update", "2026-08-18", 3, "spam"),
+    ("September 2026 spam update", "2026-09-24", 14, "spam"),
+    ("November 2026 core update", "2026-11-10", 14, "core"),
+    # December 2026 core update: pre-announced on 24 Nov 2026, not started as
+    # of 5 Dec 2026. Add its row once the Search Status Dashboard shows a start.
 ]
 
 # What to look at in the FAT findings when a drop lines up with each kind.

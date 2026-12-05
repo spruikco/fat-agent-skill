@@ -1,4 +1,4 @@
-﻿# 🍔 FAT Agent with Superpowers — Fix, Audit, Test
+# 🍔 FAT Agent with Superpowers — Fix, Audit, Test
 
 ![FAT Score](./fat-badge.svg)
 [![CI](https://github.com/spruikco/fat-agent-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/spruikco/fat-agent-skill/actions/workflows/ci.yml)
@@ -54,6 +54,18 @@ six lenses over a URL, screenshot or component (product design, copywriting,
 typography, craft, interaction, animation), names each weak decision, ranks it
 P0 to P3 by harm x frequency x reach, and writes a job / change / consequence
 brief for the fixes. Design findings join the same punch list as everything else.
+
+### FAT App Store (pre-submission audit)
+
+Built from every App Store and Google Play rejection we have had. `/fat-appstore`
+reads the open App Review and Play Policy status messages, scans the app project
+for the causes of those rejections (missing usage strings, tip jars, user content
+with no report or block, trademarks and "free" in the listing, Android mentions in
+iOS copy, ATT gated behind an ad banner, remote code, demo accounts that ask for a
+code, hardware apps with no demo video, Play target API and more), and prints the
+live console checklist. Lessons are data: add a regex rule to
+`scripts/appstore_rules.json` (or a private lessons file) and a rejection can
+never cost a review cycle twice.
 
 ### Audit Profiles
 

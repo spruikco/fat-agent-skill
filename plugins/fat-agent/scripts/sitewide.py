@@ -357,11 +357,71 @@ def run_checks(con, gsc: dict = None) -> list:
                 "key": key,
             }
         )
+    findings.extend(error_page_checks(con))
     findings.extend(canonical_host_checks(con))
     findings.extend(guideline_checks(con, gsc))
     order = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
     findings.sort(key=lambda f: order.get(f["priority"], 9))
     return findings
+
+
+# --------------------------------------------------------------------------- #
+# Error messages served as a normal page (HTTP 200)
+# --------------------------------------------------------------------------- #
+ERROR_PAGE_WHERE = (
+    "status=200 AND (main_excerpt LIKE 'Fatal error%' "
+    "OR main_excerpt LIKE 'Parse error%' "
+    "OR main_excerpt LIKE '%Allowed memory size of%exhausted%' "
+    "OR main_excerpt LIKE '%Error establishing a database connection%' "
+    "OR main_excerpt LIKE '%Uncaught %Error%Stack trace%')"
+)
+
+
+def error_page_checks(con) -> list:
+    """A PHP fatal or a database error printed in place of the page, with a
+    200 status. Uptime monitors miss it, Google can index the error text, and
+    the message usually leaks the server path. Intermittent ones (a memory
+    limit, a connection cap) only show up across a crawl."""
+    if "main_excerpt" not in _columns(con):
+        return []
+    count = con.execute(f"SELECT COUNT(*) FROM pages WHERE {ERROR_PAGE_WHERE}").fetchone()[0]
+    if not count:
+        return []
+    total = con.execute(
+        "SELECT COUNT(*) FROM pages WHERE status=200 AND content_type='text/html'"
+    ).fetchone()[0] or count
+    message = con.execute(
+        f"SELECT main_excerpt FROM pages WHERE {ERROR_PAGE_WHERE} LIMIT 1"
+    ).fetchone()[0]
+    samples = [
+        r[0]
+        for r in con.execute(
+            f"SELECT url FROM pages WHERE {ERROR_PAGE_WHERE} LIMIT {SAMPLE_LIMIT}"
+        )
+    ]
+    share = round(100 * count / max(total, 1))
+    return [
+        {
+            "priority": "P0",
+            "title": "Pages serving a server error message with HTTP 200",
+            "description": f"{count} of {total} HTML responses ({share}%) were a raw "
+            "server error printed in place of the page, with a normal 200 status. "
+            "Visitors see the error, uptime monitors see nothing wrong, and Google "
+            f"can index the error text. The message: {str(message)[:240]}. If the "
+            "same URLs load in a browser the fault is intermittent, so re-request a "
+            "few before concluding. The missing-title, thin-content and "
+            "duplicate-content counts in this crawl include these responses. "
+            f"Examples: {'; '.join(samples)}",
+            "fix": "Fix the cause in the message (for a PHP memory error, raise "
+            "memory_limit and cut plugin load), turn display_errors off so errors "
+            "are logged and not printed, and put a page cache in front so most "
+            "requests never reach PHP. Then re-crawl.",
+            "effort": "medium",
+            "module": MODULE,
+            "count": count,
+            "key": "error_pages_200",
+        }
+    ]
 
 
 # --------------------------------------------------------------------------- #

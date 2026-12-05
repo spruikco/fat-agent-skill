@@ -7,10 +7,16 @@ at an access log (Nginx/Apache combined or common format) and it reports which
 AI bots hit the site, how often, when they were last seen, and — the useful
 finding — which answer engines have *never* crawled despite being allowed.
 
-A blank result for the answer bots (OAI-SearchBot, PerplexityBot,
-Google-Extended, ChatGPT-User) means your content isn't being pulled into AI
+A blank result for the search/index bots (OAI-SearchBot, Claude-SearchBot,
+PerplexityBot) means your content isn't being pulled into AI
 answers yet, even if nothing is blocking it — usually a discovery / sitemap /
 internal-link problem, or the site is simply too new.
+
+User-triggered fetchers (ChatGPT-User, Claude-User, Perplexity-User,
+OAI-AdsBot, Google-GeminiNotebook) and agents (Google-Agent, Claude-Agent) are
+counted separately: they show people using AI to read or act on the site.
+Google-Extended is a robots.txt token with no user agent of its own, so it can
+never appear in a log and is deliberately not listed.
 
 Pairs with `ai_visibility.py`: logs show whether the bots *fetch*; the citation
 check shows whether that fetching *turns into citations*.
@@ -33,12 +39,25 @@ import re
 import sys
 
 # Bot label -> substring matched (case-insensitive) in the User-Agent.
+# Search/index bots: these decide whether an engine can cite you.
 ANSWER_BOTS = {
     "OAI-SearchBot": "oai-searchbot",
-    "ChatGPT-User": "chatgpt-user",
+    "Claude-SearchBot": "claude-searchbot",
     "PerplexityBot": "perplexitybot",
+}
+# User-triggered fetchers: a person asked an AI to read the page.
+USER_BOTS = {
+    "ChatGPT-User": "chatgpt-user",
+    "OAI-AdsBot": "oai-adsbot",
+    "Claude-User": "claude-user",
     "Perplexity-User": "perplexity-user",
-    "Google-Extended": "google-extended",
+    "Google-GeminiNotebook": "google-gemininotebook",
+}
+# Agents browsing and acting for a user. Google-Agent may sign requests with
+# Web Bot Auth; Claude-Agent is a token inside a normal browser user agent.
+AGENT_BOTS = {
+    "Google-Agent": "google-agent",
+    "Claude-Agent": "claude-agent",
 }
 TRAINING_BOTS = {
     "GPTBot": "gptbot",
@@ -51,7 +70,7 @@ TRAINING_BOTS = {
     "Meta-ExternalAgent": "meta-externalagent",
     "Google-CloudVertexBot": "google-cloudvertexbot",
 }
-AI_BOTS = {**ANSWER_BOTS, **TRAINING_BOTS}
+AI_BOTS = {**ANSWER_BOTS, **USER_BOTS, **AGENT_BOTS, **TRAINING_BOTS}
 
 # Combined/common log line: ... [10/Oct/2025:13:55:36 +0000] "GET /x HTTP/1.1"
 # 200 1234 "ref" "User-Agent"
@@ -105,6 +124,8 @@ def build_report(stats, total_lines, matched_lines):
     answer_seen = [b for b in ANSWER_BOTS if b in seen]
     answer_missing = [b for b in ANSWER_BOTS if b not in seen]
     training_seen = [b for b in TRAINING_BOTS if b in seen]
+    user_seen = [b for b in USER_BOTS if b in seen]
+    agent_seen = [b for b in AGENT_BOTS if b in seen]
 
     findings = []
     if not answer_seen:
@@ -137,6 +158,29 @@ def build_report(stats, total_lines, matched_lines):
                 "module": "ai_crawler_logs",
             }
         )
+    # Agents and user fetchers refused by a WAF, CAPTCHA or rate limit: people
+    # asking an AI to read or act on the site are being turned away.
+    refused = []
+    for label in user_seen + agent_seen:
+        entry = stats[label]
+        blocked = sum(v for s, v in entry["statuses"].items() if s in ("401", "403", "429"))
+        if entry["hits"] >= 3 and blocked / entry["hits"] > 0.5:
+            refused.append("%s (%d/%d)" % (label, blocked, entry["hits"]))
+    if refused:
+        findings.append(
+            {
+                "priority": "P2",
+                "title": "AI agents and user fetchers refused: %s" % ", ".join(refused),
+                "description": "Most requests from these fetchers got 401/403/429. They act "
+                "for a person (reading a page they asked about, or completing a task), so "
+                "a WAF, bot challenge or rate limit is turning real users away.",
+                "fix": "Allow verified agents through the WAF (Google-Agent IP ranges in "
+                "user-triggered-agents.json, Web Bot Auth signatures) and exempt them from "
+                "CAPTCHAs and per-IP rate limits on search, cart and booking flows.",
+                "effort": "medium",
+                "module": "ai_crawler_logs",
+            }
+        )
     # Bots hitting mostly errors are wasting their crawl on you.
     for label, entry in stats.items():
         err = sum(v for s, v in entry["statuses"].items() if s[0] in "45")
@@ -163,6 +207,8 @@ def build_report(stats, total_lines, matched_lines):
         "answer_bots_seen": answer_seen,
         "answer_bots_missing": answer_missing,
         "training_bots_seen": training_seen,
+        "user_bots_seen": user_seen,
+        "agent_bots_seen": agent_seen,
         "findings": findings,
     }
 

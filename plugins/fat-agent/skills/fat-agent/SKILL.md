@@ -213,7 +213,7 @@ Fetch the HTML and check:
 - **Site-wide metadata inheritance** — Across *every* sitemap URL, count pages whose canonical or `og:url` is the homepage, pages carrying the homepage's exact title/description, and pages with no `og:image` while others have one. A root-layout `canonical: "/"` (Next.js, Nuxt, SvelteKit) silently de-indexes every page that doesn't override it (P1 when several pages); Next.js merges `openGraph` shallowly, so a page that sets its own loses the root's image (P2). Method and fix brief: `references/claims-and-conversion.md` §7.
 - **Orphan anchor text** — Flag links using "click here", "read more", "learn more" as poor anchor text (bad for SEO and accessibility).
 - **rel=nofollow audit** — Count links with `nofollow`. Flag internal links with `nofollow` as a mistake (it wastes link equity).
-- **Core Web Vitals via PageSpeed Insights API** — Fetch `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url={URL}&strategy=mobile` (no API key needed for basic usage). Extract LCP, CLS, INP/FID, FCP, TTFB, Speed Index. Flag any metric in "poor" range as P1, "needs improvement" as P2. Fetch `strategy=desktop` for comparison. Display as a CWV summary table.
+- **Core Web Vitals via PageSpeed Insights API** — Fetch `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url={URL}&strategy=mobile` (no API key needed for basic usage). Extract LCP, CLS, INP, FCP, TTFB, Speed Index (thresholds unchanged in 2026: LCP 2.5s, INP 200ms, CLS 0.1; FID stopped being a Core Web Vital in Mar 2024). Flag any metric in "poor" range as P1, "needs improvement" as P2. Fetch `strategy=desktop` for comparison. Display as a CWV summary table.
 
 Ask the user:
 - "Does your mobile content match your desktop content? (Mobile-first indexing)"
@@ -709,21 +709,77 @@ identifiable expertise and trust. In 2026, anonymity is a ranking liability. Use
 - **Transparency** — outbound citations to authoritative sources; affiliate/sponsored
   disclosure; "reviewed by"/fact-check for YMYL.
 
-### 1.18 — AI Search / GEO (module: `ai_search`, always-on)
+### 1.18 AI Search / GEO (module: `ai_search`, always-on)
 
-AI Overviews appear on ~30–40% of queries; ChatGPT/Perplexity/Gemini/Claude cite
-sources. Uses `scripts/modules/ai_search.py`. Checks:
-- **AI-crawler posture** in `robots.txt` — reports allowed/blocked/partial for GPTBot,
-  OAI-SearchBot, Google-Extended, PerplexityBot, ClaudeBot, CCBot, Bytespider,
-  Amazonbot, Applebot-Extended, etc. **A blanket `Disallow` is the #1 cause of
-  AI-search invisibility** — flag blocked answer bots as P1 and make the posture a
-  deliberate choice.
-- **`llms.txt`** manifest presence AND structural quality (H1 title, summary, >=3 curated Markdown links — presence alone isn't enough). Links must point at distinct URLs or anchors; a list that repeats the same file is flagged.
-- **Extraction-readiness** — concise lead answer/summary, Q&A, lists, tables, clear headings.
-- **Entity clarity** — Organization/Person + `sameAs` to Wikipedia/Wikidata, plus a **live Wikidata lookup** on the detected brand name (the strongest off-site grounding signal; absence is flagged, an errored/skipped lookup never produces a false negative).
+Answer engines (Google AI Overviews and AI Mode, ChatGPT search, Claude,
+Perplexity, Copilot) cite sources. Uses `scripts/modules/ai_search.py`.
+Checks:
+- **AI-crawler posture** in `robots.txt`, grouped the way the vendors document
+  them (Dec 2026):
+  - **Search/index** (obey robots.txt, decide citability): `OAI-SearchBot`,
+    `Claude-SearchBot`, `PerplexityBot`. Blocked at the root = P1, the only
+    group that costs points.
+  - **User-triggered** (act for a person, robots.txt may not apply):
+    `ChatGPT-User`, `OAI-AdsBot`, `Claude-User`, `Perplexity-User`,
+    `Google-GeminiNotebook`. Explicitly blocking them = P3 info: the block is
+    mostly ineffective and is not a visibility loss.
+  - **Agents** (browse and act): `Google-Agent` (ignores robots.txt, may sign
+    with Web Bot Auth), `Claude-Agent` (token in a browser user agent). What
+    blocks them is a WAF rule or CAPTCHA, not robots.txt.
+  - **Training** (a deliberate opt-out is fine, P3 info): `GPTBot`,
+    `ClaudeBot`, `Google-Extended`, `CCBot`, `Bytespider`, `Amazonbot`,
+    `Applebot-Extended`, `Meta-ExternalAgent`.
+  - **Google-Extended is not an AI Overviews control.** Google (24 Nov 2026):
+    it governs training and grounding for Google's generative AI outside
+    Search, has no user agent of its own and is not a ranking signal. AI
+    Overviews and AI Mode use Googlebot plus the **Search Console generative
+    AI setting** (worldwide since 31 Aug 2026). Never report a Google-Extended
+    block as AI-search invisibility.
+  - `__usage_ai-training` (IETF aipref, Google support planned early 2027) is
+    a usage preference, not a crawl block. Never an error.
+- **Cloudflare managed robots.txt** block or `Content-signal:` lines: P3 info
+  so the owner confirms they're intended. No major engine has confirmed
+  honouring Content-signal.
+- **`llms.txt`**: optional and never scored (no engine documents reading it;
+  Ahrefs found 97% of files got zero requests). When present, structure is
+  still checked (H1 title, summary, 3+ curated links to distinct URLs).
+- **Agent readiness** (P3, findings-only): bot challenges (reCAPTCHA,
+  hCaptcha, Turnstile) on cart, checkout or booking pages, clickable div/span
+  controls with no role or tabindex, unlabelled fields on transactional pages.
+  Browser agents read the DOM and accessibility tree (Google's AI optimisation
+  guide, web.dev "Build agent-friendly websites"). WebMCP
+  (`navigator.modelContext`) and NLWeb (`/ask`, `/mcp`) are detected as info
+  only; never flag their absence.
+- **Extraction-readiness**: concise lead answer or summary, Q&A, lists, tables,
+  clear headings.
+- **Entity clarity**: Organization/Person + `sameAs` to Wikipedia/Wikidata,
+  plus a **live Wikidata lookup** on the detected brand name (an errored or
+  skipped lookup never produces a false negative).
+
+**Google-Agent and WAF advice.** For shops and booking sites, tell the client
+to let verified agents through before any ASN, AI-bot or CAPTCHA rule: Google
+publishes Google-Agent's IPs in `user-triggered-agents.json` and may sign its
+requests (`Signature-Agent: g="https://agent.bot.goog"`); ChatGPT agent signs
+with RFC 9421 (`Signature-Agent: "https://chatgpt.com"`). Allow search,
+filters, add-to-cart, booking and XHR/API endpoints, skip per-IP rate limits
+for them, and make sure proxies keep the signature headers. Cloudflare Bot
+Fight Mode can't be bypassed with WAF rules.
+
+> **Evidenced vs folklore (Dec 2026).**
+> Evidenced by primary sources: robots access for the search bots
+> (OAI-SearchBot, Claude-SearchBot, PerplexityBot); for Google, Googlebot plus
+> the Search Console toggle; being indexed and snippet-eligible; Merchant
+> Center and Business Profile feeds; not blocking agent traffic at the WAF or
+> CAPTCHA; measuring AI traffic in GSC and Bing Webmaster Tools.
+> Folklore or unproven: llms.txt, "AI-specific" schema, chunking or rewriting
+> content "for AI", IndexNow as a ChatGPT lever, NLWeb or WebMCP as ranking
+> factors, and paid or swapped "mentions" (Google's AI guide names seeking
+> inauthentic mentions as something its spam systems block).
+> Don't sell the folklore column to a client.
 
 This section is *readiness*; for the measured outcome (is the site actually
-cited?), run the live check in **1.24 — AI Visibility**.
+cited?), run the live check in **1.24 AI Visibility**. Sources:
+`references/google-guidelines.md` sections 6, 6c and 6d.
 
 ### 1.19 — Technical SEO depth (module: `technical_seo`, always-on)
 
@@ -738,8 +794,11 @@ Header- and DOM-level technical checks beneath the core SEO module. Uses
 ### 1.20 — Crawlability & Indexation (module: `crawlability`, always-on)
 
 Crawl-management depth. Uses `scripts/modules/crawlability.py`. Checks:
-- **robots.txt blocking CSS/JS** — blocked render resources stop Google rendering the
+- **robots.txt blocking CSS/JS**: blocked render resources stop Google rendering the
   page (P1).
+- **robots.txt answering 429 or 5xx** (P1). Google treats both as a server problem
+  and can pause crawling the whole site (robots.txt docs, 2 Dec 2026). Serve it with
+  200 (or 404 if absent) and keep it out of rate limits and bot challenges.
 - **JS-only navigation** — `<a>` without a crawlable `href`.
 - **Faceted / parameter URLs** — sort/filter/session/tracking links that explode crawl
   space and create duplicates.
@@ -822,6 +881,23 @@ you'd cite. Where no quotable passage exists, that's the extraction gap — the
 page never says the thing the query asks, or buries it. Feed each gap to the fix
 list as "add a direct answer for: <query>".
 
+**5. Measure AI traffic where the engines report it.**
+- **Search Console**: the Search (AI Overviews and AI Mode) and Discover
+  generative AI reports have clicks and CTR since 1 Dec 2026 (impressions only
+  before that), plus Insights "query groups". Report AI traffic separately
+  from classic web results.
+- **Bing Webmaster Tools AI Performance**: citations across Copilot and Bing
+  AI summaries, with grounding queries, Intents, Topics, Citation Share and
+  Compare (no clicks). Verify the site in Bing Webmaster Tools if it isn't.
+- UK only: clicks from Google's generative AI features carry `googsrc=ai-uk`
+  (1 Dec 2026); redirects and analytics must not strip it.
+
+**Zero Google AI visibility but robots and snippets are fine?** Ask the client
+to check Search Console's generative AI setting ("Exclude my site's links and
+content from Search generative AI features"). Inclusion is now a stated
+requirement for AI Overviews and AI Mode, and an opted-out site can't appear
+as a Favorite inside AI features either.
+
 **Interpreting results:** blocked answer bots (1.18) explain a zero rate — fix
 access first, re-test after recrawl. If access is fine but competitors dominate,
 the gap is content shape (direct answers, original data, entity clarity) and
@@ -868,8 +944,13 @@ zcat access.log.*.gz | python scripts/ai_crawler_logs.py --log -
 ```
 
 Reports per-bot hit counts, last-seen, sample paths and status mix for the
-answer bots (OAI-SearchBot, PerplexityBot, Google-Extended, ChatGPT-User) and
-the training bots (GPTBot, ClaudeBot, CCBot, …). Key findings: **no answer bot
+search/index bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot), the
+user-triggered fetchers (ChatGPT-User, OAI-AdsBot, Claude-User,
+Perplexity-User, Google-GeminiNotebook), the agents (Google-Agent,
+Claude-Agent) and the training bots (GPTBot, ClaudeBot, CCBot and others).
+Google-Extended is a robots.txt token with no user agent, so it can never
+appear in a log. Agents or user fetchers refused with 401/403/429 on most
+requests are flagged P2: a WAF or rate limit is turning away people using AI. Key findings: **no answer bot
 seen at all** (P2 — if nothing's blocking them per 1.18, it's a discovery /
 sitemap / freshness gap, not an access one); some answer engines missing (P3);
 and a bot **spending most of its budget on 4xx/5xx** (P2 — fix or redirect the
@@ -887,7 +968,9 @@ report wording rules: `references/google-guidelines.md`.
 **Page-level (`google_guidelines`, runs on every audit):**
 - **Spam policies:** unedited AI output / unfilled `[City]` placeholders (P1),
   conditional JS redirects (P1), **back button hijacking** via popstate
-  redirects (P1, policy enforced since 15 Jun 2026), hidden text (P2, verify),
+  redirects (P1, policy enforced since 15 Jun 2026; third-party ad code is in
+  scope, opening an external app is not, so `intent:` and app-scheme handoffs
+  are skipped), hidden text (P2, verify),
   location-list stuffing (P2), keyword repetition (P3/P2), affiliate links
   without `rel="sponsored"` (P2), generic filler phrasing (P2).
 - **Indexing:** `noindex` robots meta inside `<body>` (P0, honoured since Mar
@@ -898,7 +981,11 @@ report wording rules: `references/google-guidelines.md`.
 - **SERP presentation:** markup for retired rich results, including
   **FAQPage (retired 7 May 2026)**, HowTo and SearchAction (P3, informational),
   missing or SVG-only favicon (P3), no WebSite site-name markup on the
-  homepage (P3), future-dated or inverted structured-data dates.
+  homepage (P3), future-dated or inverted structured-data dates, the legacy
+  `google-add-preferred-source-btn` with no `google-favorites-btn` (P3,
+  Preferred sources renamed Favorites in Dec 2026; deeplink
+  `google.com/preferences/favorites?q=<site>`), underscores between words in
+  the URL (P3, Google's URL guidance prefers hyphens).
 
 **Site-level (`sitewide.py`, needs a crawl, see Site-Wide Crawl Audit):**
 - **Templated near-duplicate pages (doorway risk)**: simhash clusters of
@@ -1789,6 +1876,15 @@ For extended check details, see:
   `design`. References: `references/design/lenses.md`, `briefs.md`,
   `ai-features.md`, `report-template.md`.
 
+### Companion skill: FAT App Store
+- `skills/fat-appstore/SKILL.md` and `/fat-appstore`: the iOS and Android
+  pre-submission audit built from every rejection we have had
+  (`references/appstore/rejections.md`). Run it when the site under audit has a
+  companion app, before any App Store or Play submission, or after a rejection.
+  Script: `scripts/appstore_preflight.py <project>`; lessons as data in
+  `scripts/appstore_rules.json`. Its findings join the punch list under module
+  `appstore`.
+
 ### Scripts
 - `scripts/analyse-html.py` — HTML analysis helper (extracts meta tags, headers, scripts)
 - `scripts/calculate-score.py` — Scoring calculator (SEO, Security, Accessibility, FAT Score)
@@ -1807,6 +1903,7 @@ For extended check details, see:
 - `scripts/fanout.py` — AI search query fan-out coverage per seed (templates + Autocomplete + agent-written), exports the set for `ai_visibility.py`
 - `scripts/link_opportunities.py` — Content→money-page internal-link gaps from the real link graph (+ GSC ranking & target suggestions)
 - `scripts/brandkit.py` — Harvest the client site's logo, imagery, palette & fonts → `brandkit.json`
+- `scripts/case_file_report.py` — The FAT Agent case file: the default HTML report, in the fatagent.app house style (single file, phone to desktop, prints to A4 PDF; `--notes` adds the agent's verdict, extra findings, false-positive drops and the action plan)
 - `scripts/editorial_report.py` — Brand-pulled A4 editorial audit deck (single-file HTML, print-to-PDF; `--roadmap` adds the content-roadmap slide)
 - `scripts/content_engine.py` — The Content Engine: GSC queries → topic clusters → defend/optimise/rework/consolidate/create/refresh roadmap with brief skeletons
 - `scripts/ga4.py` — GA4 behaviour layer: engagement gaps + money pages converting nothing (reads UI CSV export as-is)
@@ -1835,7 +1932,7 @@ For extended check details, see:
   - `js_bundle.py` — JavaScript bundle analysis
   - `links.py` — Link quality and broken link detection
   - `eeat.py` — E-E-A-T & Trust (authorship, trust pages, entity, transparency) — always-on
-  - `ai_search.py` — AI Search / GEO (AI-crawler posture, llms.txt presence + quality, extraction, entity + live Wikidata lookup) — always-on
+  - `ai_search.py` — AI Search / GEO (AI-crawler posture by bot group, optional unscored llms.txt quality, Cloudflare managed rules, agent readiness, extraction, entity + live Wikidata lookup) — always-on
   - `technical_seo.py` — Technical depth (X-Robots-Tag, canonical host, interstitials, images) — always-on
   - `content_depth.py` — Content quality (YMYL, ad density, originality, freshness, review quality) — always-on
   - `crawlability.py` — Crawl/indexation (robots-blocks-CSS/JS, JS-only nav, faceted URLs, pagination) — always-on
@@ -1870,9 +1967,49 @@ Load the relevant file based on the tech stack from Phase 0:
 
 ## Report & Chart Generation
 
-**IMPORTANT:** After completing Phase 2 (FIX report), ALWAYS generate Word,
-PowerPoint, and HTML reports. Do NOT just present findings in the chat — produce
-downloadable, branded documents. This is a core deliverable of every FAT audit.
+**IMPORTANT:** After completing Phase 2 (FIX report), ALWAYS generate the case
+file (below). Do NOT just present findings in the chat: produce a document the
+user can open and send. This is a core deliverable of every FAT audit. Add the
+Word and PowerPoint reports when the user wants those formats.
+
+### The case file (default HTML report)
+
+`scripts/case_file_report.py` is the report to hand over by default. It is
+FAT Agent's own house style, the same one as fatagent.app: night background,
+manila case papers, rubber stamps, the agent artwork (bundled in
+`assets/report/`, embedded in the file) and the site's typefaces (Bowlby One,
+Special Elite, Archivo, JetBrains Mono). One self-contained HTML file that
+reads well on a phone and prints to an A4 PDF from any browser.
+
+```bash
+python scripts/case_file_report.py     --scores ./.fat-work/scores.json     --sitewide ./.fat-work/sitewide.json     --tag-check ./.fat-work/tag_check.json     --notes ./.fat-work/case_notes.json     --out ./reports/case-file.html
+```
+
+Only `--scores` is required. **Always write `--notes`**: it is where the
+audit stops being raw script output and becomes your judgement. All keys are
+optional:
+
+| Key | What it does |
+|---|---|
+| `client`, `prepared_by`, `case_no` | Names on the cover and footer |
+| `verdict` | The one red line under the site name. The thing to remember |
+| `lede`, `summary` | Cover sentence; one to three paragraphs on the verdict paper |
+| `drop` | Title fragments of false positives to remove (e.g. local SEO findings on a directory) |
+| `reprioritise` | `{"title fragment": "P3"}` to move a finding up or down |
+| `extra_findings` | Findings you verified by hand: `priority`, `title`, `description`, `fix`, `module`, `effort`, and `evidence` (a list of raw lines, shown as exhibits) |
+| `stats`, `sweep_note` | The numbers strip (`value`, `label`, `alert`) and a "what is working" note |
+| `measured` | Small print: what was and was not measured (say so when PageSpeed could not run) |
+| `plan` | Ordered steps: `when`, `title`, `items` |
+
+Rules: verify every P0/P1 against the live site before it goes on a card,
+put the raw proof in `evidence`, drop what does not apply to this kind of
+site, and keep the priority cards to the handful that matter (move the rest
+down with `reprioritise`). Backticks in any text render as code. Em dashes
+are converted to commas.
+
+Use `editorial_report.py` instead when the deliverable should wear the
+client's brand. Word and PowerPoint (`generate-report.py`) are for when the
+user asks for those formats.
 
 ### Branding
 

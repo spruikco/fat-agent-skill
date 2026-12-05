@@ -1,4 +1,4 @@
-# Google Guidelines Reference (current to Sept 2026)
+# Google Guidelines Reference (current to 5 Dec 2026)
 
 What Google has changed since March 2024, which FAT check covers each change,
 and how to use the list to diagnose a traffic drop. Load this when a client
@@ -23,7 +23,7 @@ anything. Get the drop date from GSC (`scripts/gsc.py`) or the SEMrush
 | March 2024 core + spam | 5 Mar 2024 | 45 days | Helpful content system folded into core ranking, so helpfulness became **site-wide**. Scaled content, site reputation and expired domain abuse policies launched [P] |
 | June 2024 spam | 20 Jun 2024 | 7 days | General spam [P] |
 | August 2024 core | 15 Aug 2024 | 19 days | Broad core [P] |
-| November 2024 core | 11 Nov 2024 | 23 days | Broad core. Site reputation policy tightened: first-party involvement doesn't excuse it [P] |
+| November 2024 core | 11 Nov 2024 | 24 days | Broad core. Site reputation policy tightened: first-party involvement doesn't excuse it [P] |
 | December 2024 core | 12 Dec 2024 | 6 days | Broad core [P] |
 | December 2024 spam | 19 Dec 2024 | 7 days | General spam [P] |
 | March 2025 core | 13 Mar 2025 | 14 days | Broad core [P] |
@@ -36,6 +36,9 @@ anything. Get the drop date from GSC (`scripts/gsc.py`) or the SEMrush
 | May 2026 core | 21 May 2026 | 12 days | Page type matching the query beat raw authority [S] |
 | June 2026 spam | 24 Jun 2026 | 2 days | Came nine days after back button hijacking enforcement began. Not link spam or site reputation [dates P, target S] |
 | August 2026 spam | 18 Aug 2026 | 3 days | Hit harder than usual: scaled AI or programmatic content, scraped content, thin affiliates [dates P, target S] |
+| September 2026 spam | 24 Sep 2026 | 14 days (done 8 Oct) | Routine spam update, no named target. Reports of a harder hit are trade press only [dates P, target S] |
+| November 2026 core | 10 Nov 2026 | 14 days (done 24 Nov) | Third core update of 2026, global [P] |
+| December 2026 core | pre-announced 24 Nov 2026 | not started at 5 Dec 2026 | First core update Google announced ahead of rollout. Stated focus: longer, more complex questions and better personalised results for users with personalisation on. Add its row to `update_impact.py` only when the dashboard shows a real start date [P, start UNVERIFIED] |
 
 How to read a drop:
 
@@ -73,7 +76,7 @@ policies also apply to generative AI answers in Search [P].
 | Keyword stuffing | Keyword-stuffed titles / meta descriptions | `google_guidelines`, `sitewide` | P2 |
 | Hidden text and links | Inline-styled hidden blocks with 25+ words (menus, modals, tabs excluded) | `google_guidelines` | P2 (verify) |
 | Sneaky redirects | Conditional JS redirect on user agent / referrer | `google_guidelines` | P1 |
-| **Back button hijacking** (added Apr 2026, enforced from 15 Jun 2026) | `popstate` handler that redirects or opens a page; soft note on pushState/replaceState calls | `google_guidelines` | P1 / P3 |
+| **Back button hijacking** (added Apr 2026, enforced from 15 Jun 2026; FAQ 23 Nov 2026) | `popstate` handler that redirects or opens a page; soft note on pushState/replaceState calls. The FAQ says Google only acts on pages that show the behaviour, **third-party ad code is in scope** if it causes it, the policy covers Discover and visitors from social media, and opening an external app is **out of scope** (so `intent:` and app-scheme handoffs are not flagged) | `google_guidelines` | P1 / P3 |
 | Link spam | Affiliate/paid outbound links without `rel="sponsored"` or `nofollow` | `google_guidelines` | P2 |
 | Site reputation abuse | Sections with coupon, gambling, loan, CBD or "best X" URL patterns | `sitewide` | P2 (verify) |
 | Self-serving reviews | AggregateRating on LocalBusiness/Organization | `schema_validator` | existing |
@@ -156,20 +159,48 @@ incentivised reviews unless the incentive is clearly disclosed.
 
 ---
 
-## 6. AI features: what Google actually says (15 May 2026 guide) [P]
+## 6. AI features: what Google actually says (AI optimisation guide, consolidated 2 Dec 2026) [P]
 
-- To appear in AI Overviews or AI Mode a page must be indexed and
-  snippet-eligible. There are "no additional requirements".
+- To appear in AI Overviews or AI Mode a page must be **indexed,
+  snippet-eligible, and included in the Search Console generative AI
+  setting** (see 6c). The old "no additional requirements" line is out of
+  date. The separate AI features page now redirects to the AI optimisation
+  guide.
 - Non-commodity content matters: "don't just recycle".
 - No special schema is needed. `llms.txt` "neither harms nor helps" for
-  Google. Chunking or "writing for AI" isn't needed.
-- `Google-Extended` controls training and grounding in other Google
-  products. It does **not** control inclusion in AI Overviews.
-- Preferred sources: domain or subdomain sites can add the preferred-source
-  button (Aug 2026) or deeplink `google.com/preferences/source?q=<site>`.
+  Google (changelog 15 Jun 2026). Chunking or "writing for AI" isn't needed.
+- "Seeking inauthentic mentions" (paid or swapped brand mentions) is named
+  as a misconception that spam systems block. Flag any such scheme as a spam
+  risk, never as a tactic.
+- Google recommends Merchant Center feeds and a Google Business Profile as
+  inputs to AI experiences, and mentions Business Agent (chat with a brand in
+  Search; AU availability not verified).
+- Agents section: browser agents read screenshots, the DOM and the
+  accessibility tree. It links web.dev "Build agent-friendly websites" and
+  says the Universal Commerce Protocol (UCP) "will allow Search agents to do
+  more". FAT covers this with the `ai_search` agent-readiness findings.
+- `Google-Extended` (own page, 24 Nov 2026) controls training and grounding
+  for Google's generative AI products **outside Search**. It does **not**
+  control AI Overviews or AI Mode, is **not** a ranking signal, and has **no
+  user agent of its own** (Google crawls with its normal crawlers), so it
+  never shows up in access logs. FAT reports a Google-Extended block as a
+  training opt-out (P3), never as AI-search invisibility.
+- Attribution and factuality page (24 Nov 2026): supporting links come from
+  the index plus fan-out results. Keep key facts current and in text, don't
+  change dates unless the content substantially changed, show author and
+  About sourcing. Wrong attribution goes through the Feedback link; if a
+  syndication partner gets the credit, ask them to noindex (or canonical)
+  their copy.
+- **Favorites** (renamed from Preferred sources, 1 and 4 Dec 2026): button
+  attribute `google-favorites-btn` with `data-label` of default, source or
+  creator. The legacy `google-add-preferred-source-btn` still works. New
+  deeplink `https://www.google.com/preferences/favorites?q=<site>` replaces
+  `preferences/source`. Appearing as a favorite inside AI features also needs
+  the site included in the Search Console generative AI setting.
+  FAT: legacy-only button (P3, `google_guidelines`).
 
 Keep FAT's `ai_search` llms.txt finding framed for **non-Google** answer
-engines. Don't claim it helps Google.
+engines, as optional, and never scored. Don't claim it helps Google.
 
 ### 6a. What the data shows (practitioner studies, correlation only)
 
@@ -272,6 +303,73 @@ Be the business the web keeps mentioning (reviews, directories, Reddit,
 YouTube, press, "best X" lists) and answer the whole cluster of questions
 around a topic, not just the head term.
 
+### 6c. Search and crawling changes, Jun to Dec 2026: what an audit checks [P]
+
+| Change (date) | What to check | FAT |
+|---|---|---|
+| Search Console **generative AI exclusion** toggle, "Exclude my site's links and content from Search generative AI features" (UK subset 3 Jun 2026, worldwide 31 Aug 2026). Covers AI Overviews, AI Mode and AI Overviews in Discover; no effect on training or classic ranking. Page-level controls due by Mar 2027 [S] | When AI visibility is zero but robots and snippets are fine, ask whether the site is set to exclude. Opting out may also drop the site from Top Stories inside AI Overviews [S] | Manual diagnostic (SKILL.md 1.24) |
+| **Google-Agent** user-triggered fetcher (added 20 Mar 2026, guide 17 Nov 2026). Acts for users, generally ignores robots.txt, IPs in `user-triggered-agents.json`, may sign requests with Web Bot Auth (`Signature-Agent: g="https://agent.bot.goog"`) | WAF, ASN, AI-bot and CAPTCHA rules must let it through on search, filters, add-to-cart, booking and XHR/API endpoints, with no per-IP rate limit; proxies must keep the signature headers | `ai_search` agent readiness (P3); `ai_crawler_logs.py` counts it |
+| `__usage_ai-training` shared training-preference token (planned early 2027, IETF aipref draft) | Recognise it in robots.txt as a usage preference, not a crawl block. Never an error | `ai_search` (info) |
+| Crawler renames and additions: NotebookLM is `Google-GeminiNotebook` (16 Jul 2026), Google-Lens fetcher (27 Nov 2026), IP range files moved to `/crawling/ipranges` (11 Feb 2026) | Update allowlists and IP verification URLs | `ai_crawler_logs.py` |
+| robots.txt error handling docs (2 Dec 2026): a **429** on robots.txt is documented alongside 5xx; crawling can pause | robots.txt must answer 200 (or 404 if absent) | `crawlability` robots.txt 429/5xx (P1) |
+| Percent-encode non-ASCII robots.txt rule paths (23 Oct 2026) | Raw non-ASCII paths in rules | Manual (P3) |
+| URL structure (23 Oct 2026): hyphens, not underscores, between words | Underscore slugs | `google_guidelines` (P3) |
+| Generative AI content guidance (1 Oct 2026): cites rater guidelines 4.6.5 and 4.6.6, manual review "critical" including titles, meta descriptions, structured data and alt text; disclose automation. Merchant Center wants AI images tagged IPTC `TrainedAlgorithmicMedia` and AI-written product text labelled | Scaled-content tells; ecommerce AI imagery labelling | `google_guidelines` (AI leak, filler); IPTC check manual |
+| User-generated spam guidance (26 Oct 2026): block indexing of link-shared content, monitor abuse in Search Console | Indexable user-shared or public-share URLs | Manual / `sitewide` |
+| Site moves (17 Jun 2026): Change of Address for every subdomain variant, www and non-www | Migration checklist | Manual |
+| 404 guidance expanded (27 Nov 2026): many 404s can be ignored | Don't over-flag legitimate 404s | Crawl triage |
+| Search Console **AI Overviews and AI Mode** performance: impressions only from Jun 2026, **clicks and CTR from 1 Dec 2026**, plus Insights "query groups" | Report AI traffic separately from classic web results | GSC export, SKILL.md measurement step |
+| `googsrc=ai-uk` on clicks from generative AI features, **UK users only** (1 Dec 2026). Google referrers are origin-only | Redirects and analytics must not strip `googsrc` for UK traffic. No AU equivalent | Manual |
+| Bing Webmaster Tools **AI Performance** (preview 10 Feb 2026; Intents, Topics, Citation Share, Compare from 16 Jun 2026). Citations across Copilot and Bing AI summaries, no clicks; ChatGPT not a named partner | Verify the site in Bing Webmaster Tools and read AI Performance alongside GSC | SKILL.md measurement step |
+| AMP docs (1 Jul 2026): viewer, AMP Cache and signed-exchange references removed; Search links straight to publisher AMP pages | Don't recommend AMP for cache or SXG benefits | Advice |
+| Product and merchant listing: `hasAdultConsideration` (20 May 2026), `Product.category`, sale price dates via `validFrom`, `validThrough`, `priceValidUntil` (7 Jul 2026) | Suggest for ecommerce | Advice |
+| VideoObject (24 Sep 2026): `creator` (or `author`), clarified `interactionStatistic` types | Validate on video pages | Advice |
+| Discussion Forum and QAPage gained properties (24 Mar 2026) | Re-check forum markup | Advice |
+| Aggregator, supplier and ecosystem carousels now appear in AI Mode and AI Overviews (3 to 4 Dec 2026), regional | Informational for AU (availability not confirmed) | None |
+| Ranking section in Search Central (24 Nov 2026) | Reference only | None |
+
+### 6d. Other answer engines: crawlers and controls
+
+| Engine | Search / index (obeys robots.txt) | User-triggered (robots may not apply) | Training | Agent |
+|---|---|---|---|---|
+| OpenAI | `OAI-SearchBot` | `ChatGPT-User`, `OAI-AdsBot` (checks ChatGPT ad landing pages) | `GPTBot` | ChatGPT agent signs requests (RFC 9421, `Signature-Agent: "https://chatgpt.com"`) |
+| Anthropic | `Claude-SearchBot` | `Claude-User` | `ClaudeBot` (all three honour robots.txt and Crawl-delay; aipref "no AI training" recognised since 30 Oct 2026) | `Claude-Agent` token in a normal browser user agent |
+| Perplexity | `PerplexityBot` | `Perplexity-User` (generally ignores robots.txt) | none | none |
+| Google | `Googlebot` plus the Search Console toggle | `Google-GeminiNotebook` | `Google-Extended` (robots token only) | `Google-Agent` |
+
+- Blocking a **user-triggered** fetcher or an agent in robots.txt is mostly
+  ineffective (they act for a person and may ignore it). FAT reports it as
+  info, not as a visibility loss.
+- Cloudflare **managed robots.txt** adds `Content-signal: search=yes,
+  ai-train=no, use=reference` style lines and AI-bot disallow blocks the
+  owner may not know about. No major engine has confirmed honouring
+  Content-signal. FAT reports both as info (`ai_search`).
+- Cloudflare Bot Fight Mode can't be bypassed with WAF rules, so it can still
+  challenge PerplexityBot and Google-Agent.
+- **llms.txt**: Ahrefs (May 2026, ~137k sites) found 97% of files got zero
+  requests; SE Ranking (~300k domains) found no correlation with citations.
+  No engine documents reading it. Optional, never scored.
+- **IndexNow** helps Bing and Copilot freshness (Google doesn't take part). A
+  ChatGPT effect is unverified; don't claim one.
+- **Agentic commerce**: Google UCP (Jan 2026, select US merchants via
+  Merchant Center) and OpenAI's Agentic Commerce Protocol. Neither is
+  confirmed for AU merchants: for AU sites a healthy Merchant Center feed is
+  the prerequisite.
+- **WebMCP** (`navigator.modelContext`, Chrome origin trial M149 to M156) and
+  **NLWeb** (`/ask`, `/mcp`) are early. FAT detects them as info, never flags
+  their absence.
+
+### Evidenced vs folklore (Dec 2026)
+
+- **Evidenced (primary sources):** robots access for the search bots
+  (OAI-SearchBot, Claude-SearchBot, PerplexityBot); for Google, Googlebot
+  plus the Search Console toggle; being indexed and snippet-eligible;
+  Merchant Center and Business Profile feeds; not blocking agent traffic at
+  the WAF or CAPTCHA; measuring AI traffic in GSC and Bing Webmaster Tools.
+- **Folklore or unproven:** llms.txt, "AI-specific" schema, chunking or
+  rewriting content "for AI", IndexNow as a ChatGPT lever, NLWeb or WebMCP
+  as ranking factors, and paid "mentions" (Google now names these as spam).
+
 ---
 
 ## 7. Wording rules for client reports
@@ -292,13 +390,32 @@ have access to our internal ranking data". So in reports:
 - Search Central changelog: https://developers.google.com/search/updates
 - Status dashboard history: https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history
 - Spam policies: https://developers.google.com/search/docs/essentials/spam-policies
-- AI features: https://developers.google.com/search/docs/appearance/ai-features
+- AI optimisation guide (the old AI features page redirects here): https://developers.google.com/search/docs/fundamentals/ai-optimization-guide
+- Generative AI controls (Search Console toggle): https://developers.google.com/search/docs/fundamentals/gen-ai-controls
+- Attribution and factuality: https://developers.google.com/search/docs/fundamentals/gen-ai-attribution-factuality
+- Google-Agent: https://developers.google.com/crawling/docs/crawlers-fetchers/allow-google-agent
+- Google-Extended: https://developers.google.com/crawling/docs/google-extended
+- Crawling changelog: https://developers.google.com/crawling/docs/changelog
+- Generative AI content: https://developers.google.com/search/docs/fundamentals/using-gen-ai-content
+- Identify Google Search traffic (googsrc): https://developers.google.com/search/docs/monitor-debug/identify-google-search-traffic
+- Search generative AI insights in GSC: https://developers.google.com/search/blog/2026/12/search-generative-ai-insights
+- Back button hijacking FAQ: https://developers.google.com/search/docs/essentials/spam-policies#back-button-hijacking-faq
+- Ranking docs: https://developers.google.com/search/docs/ranking
+- OpenAI bots: https://developers.openai.com/api/docs/bots
+- Anthropic bots: https://support.claude.com/en/articles/8896518
+- Perplexity bots: https://docs.perplexity.ai/guides/bots
+- Cloudflare managed robots.txt: https://developers.cloudflare.com/bots/additional-configurations/managed-robots-txt
+- Bing AI Performance: https://blogs.bing.com/search/June-2026/New-AI-Visibility-Insights-in-Bing-Webmaster-Tools-Intents-Topics-Citation-Share-Compare
+- web.dev agent-friendly sites: https://web.dev/articles/ai-agent-site-ux
+- Lighthouse accessibility for agents: https://developer.chrome.com/docs/lighthouse/agentic-browsing/accessibility-for-agents
+- Google UCP: https://developers.google.com/merchant/ucp
+- Ahrefs llms.txt study: https://ahrefs.com/blog/llmstxt-study/
 - AI optimisation guide: https://developers.google.com/search/docs/fundamentals/ai-optimization-guide
 - Robots meta: https://developers.google.com/search/docs/crawling-indexing/robots-meta-tag
 - Snippets: https://developers.google.com/search/docs/appearance/snippet
 - Favicon: https://developers.google.com/search/docs/appearance/favicon-in-search
 - Review snippet: https://developers.google.com/search/docs/appearance/structured-data/review-snippet
-- Preferred sources: https://developers.google.com/search/docs/appearance/preferred-sources
+- Favorites (formerly Preferred sources): https://developers.google.com/search/docs/appearance/favorites
 - Third-party SEO: https://developers.google.com/search/docs/fundamentals/third-party-seo
 - Rater Guidelines PDF: https://guidelines.raterhub.com/searchqualityevaluatorguidelines.pdf
 - Thematic search patent: https://patents.google.com/patent/US12158907B1/en

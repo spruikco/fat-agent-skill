@@ -55,7 +55,7 @@ def parse_lighthouse_results(json_path):
         return _empty_result(error=f"file not found: {json_path}")
 
     try:
-        with open(json_path, "r") as f:
+        with open(json_path, "r", encoding="utf-8") as f:
             data = json.load(f)
     except (json.JSONDecodeError, OSError) as exc:
         return _empty_result(error=str(exc))

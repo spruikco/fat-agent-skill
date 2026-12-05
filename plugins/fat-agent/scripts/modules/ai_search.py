@@ -6,9 +6,17 @@ its own discipline. The most common reason a site is invisible to AI is a
 robots.txt that blocks the AI crawlers. This module audits AI-search readiness
 from afar:
 
-- AI-crawler posture in robots.txt (GPTBot, OAI-SearchBot, Google-Extended,
-  PerplexityBot, ClaudeBot, CCBot, Bytespider, Amazonbot, Applebot-Extended, …)
-- presence of an `llms.txt` manifest
+- AI-crawler posture in robots.txt, grouped the way the engines document
+  them (Dec 2026): search/index bots (OAI-SearchBot, Claude-SearchBot,
+  PerplexityBot), user-triggered fetchers (ChatGPT-User, Claude-User,
+  Perplexity-User, OAI-AdsBot, Google-GeminiNotebook), agents (Google-Agent,
+  Claude-Agent) and training tokens (GPTBot, ClaudeBot, Google-Extended, CCBot,
+  ...). Only blocked search/index bots cost points.
+- Cloudflare managed robots.txt blocks and Content-signal lines (info)
+- an optional `llms.txt` manifest (quality checked, never scored: no engine
+  documents reading it)
+- agent readiness: bot challenges on transactional pages, clickable
+  non-semantic elements, unlabelled inputs; WebMCP / NLWeb detected as info
 - extraction-readiness of the page (concise lead answer, Q&A, lists, tables,
   clear headings)
 - entity clarity (Organization/Person + sameAs to Wikipedia/Wikidata)
@@ -23,28 +31,61 @@ import re
 import urllib.parse
 import urllib.request
 
-# Answer/search crawlers: blocking these makes you un-citable in AI answers — a
-# real visibility loss worth flagging.
-ANSWER_BOTS = {
+# Search/index crawlers that obey robots.txt and decide whether an engine can
+# cite you. Blocking these is a real AI-search visibility loss (scored, P1).
+# Google is not here: AI Overviews and AI Mode use Googlebot plus the Search
+# Console generative AI setting, not a separate bot.
+SEARCH_BOTS = {
     "OAI-SearchBot": "oai-searchbot",
-    "ChatGPT-User": "chatgpt-user",
+    "Claude-SearchBot": "claude-searchbot",
     "PerplexityBot": "perplexitybot",
-    "Google-Extended": "google-extended",
 }
-# Training/opt-out crawlers: blocking these is a common, legitimate, deliberate
-# choice (Cloudflare/WP one-click) and does NOT affect AI-answer citability — so
+ANSWER_BOTS = SEARCH_BOTS  # backwards-compatible name
+# User-triggered fetchers act for a person (a link pasted into a chat, an ad
+# landing-page check). The vendors say robots.txt may not apply, so blocking
+# them is mostly ineffective: reported as info, never a visibility loss.
+USER_BOTS = {
+    "ChatGPT-User": "chatgpt-user",
+    "OAI-AdsBot": "oai-adsbot",
+    "Claude-User": "claude-user",
+    "Perplexity-User": "perplexity-user",
+    "Google-GeminiNotebook": "google-gemininotebook",
+}
+# Agents browse and act (search, filter, add to cart, book). Google-Agent
+# generally ignores robots.txt and may sign requests with Web Bot Auth;
+# Claude-Agent is a token inside a normal browser user agent. What blocks them
+# is a WAF rule or CAPTCHA, not robots.txt.
+AGENT_BOTS = {
+    "Google-Agent": "google-agent",
+    "Claude-Agent": "claude-agent",
+}
+# Training/opt-out tokens: blocking these is a common, legitimate, deliberate
+# choice (Cloudflare/WP one-click) and does NOT affect AI-answer citability, so
 # it's reported informationally, never as a problem that tanks the score.
+# Google-Extended controls training and grounding for Google's generative AI
+# outside Search; it does not control AI Overviews or AI Mode and has no user
+# agent of its own (Google, 24 Nov 2026).
 TRAINING_BOTS = {
     "GPTBot": "gptbot",
     "ClaudeBot": "claudebot",
     "anthropic-ai": "anthropic-ai",
+    "Google-Extended": "google-extended",
     "CCBot": "ccbot",
     "Bytespider": "bytespider",
     "Amazonbot": "amazonbot",
     "Applebot-Extended": "applebot-extended",
     "Meta-ExternalAgent": "meta-externalagent",
 }
-AI_BOTS = {**ANSWER_BOTS, **TRAINING_BOTS}
+AI_BOTS = {**SEARCH_BOTS, **USER_BOTS, **AGENT_BOTS, **TRAINING_BOTS}
+BOT_GROUPS = {
+    "search_index": list(SEARCH_BOTS),
+    "user_triggered": list(USER_BOTS),
+    "agent": list(AGENT_BOTS),
+    "training": list(TRAINING_BOTS),
+}
+# Usage-preference tokens (not crawlers): Google plans to honour the shared
+# IETF aipref training token in early 2027. A preference, never an error.
+USAGE_PREFERENCE_TOKENS = ("__usage_ai-training",)
 
 
 def parse_robots(robots_text):
@@ -202,6 +243,103 @@ def validate_llms_txt(content):
     }
 
 
+def _named(robots_text, token):
+    """True when robots.txt has a user-agent group naming this token."""
+    return any(token in agents for agents, _ in parse_robots(robots_text or ""))
+
+
+def robots_extras(robots_text):
+    """Signals in robots.txt beyond allow/disallow.
+
+    - Cloudflare's managed robots.txt wraps its AI-bot block in a
+      "BEGIN Cloudflare Managed content" comment; owners often don't know it
+      is there.
+    - ``Content-signal:`` lines (Cloudflare's search / ai-input / ai-train
+      vocabulary). No major engine has confirmed honouring them.
+    - Usage-preference tokens such as ``__usage_ai-training`` (IETF aipref,
+      Google support planned for early 2027): preferences, not crawl blocks.
+    """
+    text = robots_text or ""
+    signals = []
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        m = re.match(r"content-signal\s*:\s*(.+)$", line, re.IGNORECASE)
+        if m:
+            signals.append(m.group(1).strip())
+    low = text.lower()
+    prefs = [t for t in USAGE_PREFERENCE_TOKENS if t in low]
+    return {
+        "cloudflare_managed": bool(
+            re.search(r"cloudflare\s+managed\s+(?:content|robots)", low)
+        ),
+        "content_signals": signals[:5],
+        "usage_preferences": prefs,
+    }
+
+
+_CHALLENGE_RE = re.compile(
+    r"google\.com/recaptcha|recaptcha/api\.js|grecaptcha|\bg-recaptcha\b|"
+    r"hcaptcha\.com|\bh-captcha\b|challenges\.cloudflare\.com/turnstile|\bcf-turnstile\b",
+    re.IGNORECASE,
+)
+_TRANSACTION_RE = re.compile(
+    r"add[\s_-]?to[\s_-]?cart|checkout|add[\s_-]?to[\s_-]?bag|book[\s_-]?now|"
+    r"make a booking|reserve (?:a|your) (?:table|spot|seat)|request a quote|"
+    r'action=["\'][^"\']*(?:cart|checkout|book|reserv)',
+    re.IGNORECASE,
+)
+
+
+def _unlabelled_inputs(html):
+    """Visible form fields with no label, aria-label/labelledby or title."""
+    try:
+        from modules.accessibility import _strip_hidden
+
+        visible = _strip_hidden(html)
+    except Exception:  # pragma: no cover - helper moved
+        visible = html
+    fors = set(re.findall(r'<label[^>]+for=["\']([^"\']+)', visible, re.IGNORECASE))
+    count = 0
+    for inp in re.findall(r"<(?:input|select|textarea)\b[^>]*>", visible, re.IGNORECASE):
+        if re.search(r'type=["\']?(?:hidden|submit|button|image|reset)\b', inp, re.IGNORECASE):
+            continue
+        idm = re.search(r'\bid=["\']([^"\']+)', inp, re.IGNORECASE)
+        if re.search(r"aria-label\b|aria-labelledby|\btitle=", inp, re.IGNORECASE):
+            continue
+        if idm and idm.group(1) in fors:
+            continue
+        count += 1
+    return count
+
+
+def agent_readiness(html):
+    """Can a browser agent (Google-Agent, ChatGPT agent, Claude) use the page?
+
+    Agents read screenshots, the DOM and the accessibility tree (Google's AI
+    optimisation guide, web.dev "Build agent-friendly websites"). The usual
+    blockers are bot challenges on the transaction itself, controls that are
+    divs with click handlers, and unlabelled fields.
+    """
+    low = html.lower()
+    clickable = 0
+    for tag in re.findall(r"<(?:div|span)\b[^>]*\bonclick\s*=[^>]*>", html, re.IGNORECASE):
+        if not re.search(r"\brole=|\btabindex=", tag, re.IGNORECASE):
+            clickable += 1
+    hrefs = re.findall(r'href=["\']([^"\']+)["\']', html, re.IGNORECASE)
+    return {
+        "transactional": bool(_TRANSACTION_RE.search(html)),
+        "bot_challenge": bool(_CHALLENGE_RE.search(html)),
+        "clickable_non_semantic": clickable,
+        "unlabelled_inputs": _unlabelled_inputs(html),
+        # Detected as info only; absence is never a finding.
+        "webmcp": "navigator.modelcontext" in low,
+        "nlweb": bool(
+            "nlweb" in low
+            or any(re.search(r"(?:^|/)(?:ask|mcp)/?(?:\?|$)", h) for h in hrefs)
+        ),
+    }
+
+
 from modules import register_module  # noqa: E402
 from modules.base import AuditModule  # noqa: E402
 
@@ -285,8 +423,18 @@ class AISearchModule(AuditModule):
             "robots_available": robots_txt is not None,
             "ai_bots": report,
             "blocked_bots": blocked,
-            "blocked_answer_bots": [b for b in blocked if b in ANSWER_BOTS],
+            "blocked_answer_bots": [b for b in blocked if b in SEARCH_BOTS],
+            # only bots the file names explicitly: a wildcard block is already
+            # covered by the search-bot finding
+            "blocked_user_bots": [
+                b
+                for b in blocked
+                if (b in USER_BOTS or b in AGENT_BOTS) and _named(robots_txt, AI_BOTS[b])
+            ],
             "blocked_training_bots": [b for b in blocked if b in TRAINING_BOTS],
+            "bot_groups": BOT_GROUPS,
+            "robots_extras": robots_extras(robots_txt or ""),
+            "agent": agent_readiness(html),
             "llms_txt": bool(llms_txt),
             "llms_validation": validate_llms_txt(
                 llms_txt if isinstance(llms_txt, str) else ""
@@ -304,11 +452,14 @@ class AISearchModule(AuditModule):
         # Only blocked ANSWER bots cost citability points; blocking training/opt-out
         # bots is a legitimate choice and is not penalised.
         blocked_answer = analysis.get("blocked_answer_bots", analysis["blocked_bots"])
-        access_pts = max(0, 45 - 11 * len(blocked_answer))
+        access_pts = max(0, 45 - 15 * len(blocked_answer))
         details["ai_crawler_access"] = {"score": access_pts, "max": 45}
         total += access_pts
 
-        llms_pts = 10 if analysis["llms_txt"] else 0
+        # llms.txt is optional: no engine documents reading it (Google says it
+        # neither helps nor hurts), so its absence is never penalised. The
+        # bucket stays for score-shape parity.
+        llms_pts = 10
         details["llms_txt"] = {"score": llms_pts, "max": 10}
         total += llms_pts
 
@@ -334,11 +485,12 @@ class AISearchModule(AuditModule):
             self.add_finding(
                 priority="P1",
                 title=f"AI answer engines blocked in robots.txt: {', '.join(a['blocked_answer_bots'])}",
-                description="These answer/search crawlers are disallowed at the site root, so your "
-                "content can't be cited in ChatGPT / Perplexity / Google AI Overviews. Blocking the "
-                "answer bots is the #1 cause of AI-search invisibility.",
-                fix="Allow the answer bots (OAI-SearchBot, PerplexityBot, Google-Extended, "
-                "ChatGPT-User) in robots.txt if you want to be citable in AI answers.",
+                description="These search/index crawlers are disallowed at the site root, so your "
+                "content can't be cited in ChatGPT search, Claude or Perplexity answers. Blocking "
+                "them is the most common cause of AI-search invisibility. (Google's AI Overviews "
+                "and AI Mode use Googlebot and the Search Console generative AI setting instead.)",
+                fix="Allow OAI-SearchBot, Claude-SearchBot and PerplexityBot in robots.txt if you "
+                "want to be citable in AI answers. Training bots can stay blocked.",
                 effort="low",
             )
         if a.get("blocked_training_bots"):
@@ -352,14 +504,64 @@ class AISearchModule(AuditModule):
                 "if you want your content used for model training.",
                 effort="low",
             )
-        if not a["llms_txt"]:
+        if a.get("blocked_user_bots"):
             self.add_finding(
                 priority="P3",
-                title="No llms.txt manifest",
-                description="No `/llms.txt` found. This emerging standard gives AI engines a "
-                "clean, citation-ready map of your key content and entity.",
-                fix="Publish an `/llms.txt` (and optionally `/llms-full.txt`) summarising your "
-                "site, key pages, and entity in Markdown.",
+                title="User-triggered AI fetchers named in robots.txt: "
+                + ", ".join(a["blocked_user_bots"]),
+                description="These fetchers act for a person (a link pasted into a chat, an "
+                "agent completing a task, an ad landing-page check). Their operators say "
+                "robots.txt may not apply, so the block is mostly ineffective. It is not a "
+                "visibility loss, and not the right control.",
+                fix="Remove the rules if they were copied from a blocklist. To stop agents, use "
+                "a WAF rule; to welcome them, make sure the WAF and CAPTCHA let verified agents "
+                "(Web Bot Auth signatures) through.",
+                effort="low",
+            )
+        rx = a.get("robots_extras") or {}
+        if rx.get("cloudflare_managed") or rx.get("content_signals"):
+            bits = []
+            if rx.get("cloudflare_managed"):
+                bits.append("a Cloudflare managed robots.txt block")
+            if rx.get("content_signals"):
+                bits.append("Content-signal: " + "; ".join(rx["content_signals"]))
+            self.add_finding(
+                priority="P3",
+                title="Cloudflare-managed AI rules in robots.txt (confirm they're intended)",
+                description="robots.txt carries " + " and ".join(bits) + ". Cloudflare "
+                "injects these from the dashboard, so the site owner often doesn't know they "
+                "exist. No major answer engine has confirmed honouring Content-signal; the "
+                "disallow rules in the managed block do apply to the bots they name.",
+                fix="Check Cloudflare > Security > Bots > managed robots.txt and keep only what "
+                "the business has decided. No change is needed if it matches policy.",
+                effort="low",
+            )
+        ag = a.get("agent") or {}
+        agent_issues = []
+        if ag.get("transactional") and ag.get("bot_challenge"):
+            agent_issues.append(
+                "a CAPTCHA or bot challenge (reCAPTCHA, hCaptcha or Turnstile) on a "
+                "cart, checkout or booking page"
+            )
+        if ag.get("clickable_non_semantic", 0) >= 3:
+            agent_issues.append(
+                f"{ag['clickable_non_semantic']} clickable div/span elements with no role "
+                "or tabindex"
+            )
+        if ag.get("transactional") and ag.get("unlabelled_inputs", 0):
+            agent_issues.append(f"{ag['unlabelled_inputs']} unlabelled form field(s)")
+        if agent_issues:
+            self.add_finding(
+                priority="P3",
+                title="Agent readiness: AI agents may not complete tasks here",
+                description="Browser agents (Google-Agent, ChatGPT agent, Claude) read the "
+                "DOM and accessibility tree and act for users. Found " + "; ".join(agent_issues)
+                + ". Google's guide says to let verified agents through WAF and CAPTCHA rules "
+                "and to use real buttons, links and labels.",
+                fix="Use <button>/<a href> for controls and <label> for fields. Exempt "
+                "verified agents (Web Bot Auth signed Google-Agent and ChatGPT agent requests) "
+                "from bot challenges and per-IP rate limits on search, cart, checkout and "
+                "booking endpoints.",
                 effort="medium",
             )
         ex = a["extraction"]

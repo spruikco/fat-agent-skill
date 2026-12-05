@@ -1,5 +1,96 @@
 # Changelog
 
+## [3.16.0] - 2026-12-05
+
+### FAT App Store: a new department, built from our own rejections
+- New companion skill `fat-appstore` and command `/fat-appstore`: the iOS and Google
+  Play pre-submission audit. It folds in and replaces the standalone appstore-preflight
+  skill (which now ships the same script).
+- `scripts/appstore_preflight.py`: importable `Scan` class, JSON output with a
+  `punchlist` array (module `appstore`), `.fat-work/appstore.json` written
+  automatically, exit 1 on blockers, P0 to P3 priorities, every finding carries the
+  lesson behind it.
+- New checks, each from a real rejection (App Store Connect and Play Console history,
+  Jul to Dec 2026, 20 Apple rejections and 4 Play enforcements read):
+  user-generated content without terms, filter, report and block (1.2); trademarks in
+  the listing and UI (5.2.1); price and "free" in name, subtitle or keywords (2.3.7);
+  Android and Google Play in iOS copy, reading only the store copy in mixed docs
+  (2.3.10); support URL with no contact details (1.5); ads SDK with no ATT request, ATT
+  gated behind a device, sign-in or banner condition, and the age rating Advertising
+  answer (2.1, 2.3.6); remote-URL shells, live-update plugins, dlopen and remote
+  scripts (2.5.2, 4.2); demo accounts behind OTP or email verification with no
+  exemption in the notes; hardware and local-device apps with no demo video link (2.1);
+  gambling and contests (5.3, Play RMG); third-party SDK usage strings (ITMS-90683);
+  1024 icon alpha; anti-steering copy; marketing version not pinned in CI; gitignored
+  build env missing in CI; push and restricted entitlements; signing churn; old WebView
+  build targets; 16 KB pages; sensitive Android permissions; open gaps written in your
+  own store docs.
+- Lessons are data: `scripts/appstore_rules.json` holds declarative regex rules, and
+  private lessons merge in from `.fat-work/appstore-lessons.json` and
+  `~/.fat-agent/appstore-lessons.json`.
+- `references/appstore/rejections.md`: the rejection log, each mapped to the check that
+  now catches it. Ten of eleven dated Apple rejections named an iPad.
+- Live checklist for App Store Connect and Play Console, including trader status
+  (required by February 2027), IAP review states and the first non-consumable route.
+- SDK floors move on their own: Xcode 27 from late April 2027, Play API 37 from
+  31 August 2027.
+
+### Google, GEO and AEO, December 2026
+- Google-Extended is a training and grounding token, not an answer bot: it no longer
+  scores or raises P1, and it is gone from the access-log bot list (it has no user agent).
+- AI bots grouped as search/index (scored), user-triggered, agents and training. Added
+  OAI-AdsBot, Claude-SearchBot, Claude-User, Claude-Agent, Perplexity-User, Google-Agent
+  and Google-GeminiNotebook.
+- Update timeline: September 2026 spam update (24 Sep) and November 2026 core update
+  (10 Nov); December 2026 core update noted as pre-announced; November 2024 length fixed.
+- New checks: robots.txt answering 429 or 5xx (P1); AI agents refused in access logs
+  (P2); Cloudflare managed robots and Content-signal (info); agent readiness (CAPTCHA on
+  cart and checkout, clickable divs, unlabelled fields, P3); Favorites button rename;
+  underscores in URLs (P3). Back button hijacking no longer flags open-in-app handoffs.
+- llms.txt is no longer scored and a missing file is not flagged (no engine documents
+  reading it); quality checks still run when one exists.
+- `references/google-guidelines.md`: rewritten AI optimisation section (2 Dec 2026
+  guide), Jun to Dec 2026 change table, Search Console generative AI exclusion control,
+  AI Overviews and AI Mode clicks in Search Console, Bing AI Performance, attribution
+  and factuality page, and an evidenced vs folklore list. SKILL.md 1.18, 1.20, 1.24,
+  1.26 and 1.27 updated; FID removed.
+
+Tests: pytest 1610 (36 new App Store, 22 new GEO), legacy 302.
+
+## [3.15.0] - 2026-11-12
+
+### The case file: a new default report
+- `scripts/case_file_report.py` renders the audit as a FAT Agent case file in
+  the fatagent.app house style: night background, manila papers, stamps, the
+  agent artwork and the site's typefaces (Bowlby One, Special Elite, Archivo,
+  JetBrains Mono). One self-contained HTML file, phone to desktop, prints to
+  an A4 PDF. Sections: cover with the verdict line, the verdict paper (grade,
+  category meters, counts by priority), priority evidence cards with raw
+  exhibits and the fix, the numbers strip, every remaining finding by
+  department, the ordered plan, sign-off.
+- `--notes case_notes.json` is the agent's layer: verdict, summary, extra
+  hand-verified findings with evidence, `drop` for false positives,
+  `reprioritise`, stats and the plan. Artwork ships in `assets/report/`
+  (six WebP files, 380KB) and is embedded in the report.
+- SKILL.md: the case file is now the default report; Word and PowerPoint on
+  request.
+- Print has its own layout: full-bleed pages, a running footer, a margin on
+  every page, one evidence card per row, and no card, row or heading split
+  across a page break.
+
+### Lessons from the Football Pro Directory audit
+- `sitewide.py`: new P0 **Pages serving a server error message with HTTP 200**
+  (`error_pages_200`). A PHP fatal, memory-limit or database error printed in
+  place of the page with a 200 status, counted across the crawl. Intermittent
+  ones never show on a single fetch.
+- `google_guidelines`: an unfilled `{{ placeholder }}` no longer counts as
+  unedited AI output on client-rendered templates (Vue, Angular, Alpine,
+  Handlebars), where mustache tags in the HTML are the framework's syntax.
+- `sitecrawl.py`: an inline `<svg><title>` is no longer appended to the page
+  title (it inflated title lengths and broke duplicate-title matching).
+- `lighthouse.py`: reads the Lighthouse JSON as UTF-8 (it crashed on Windows).
+- Tests: pytest 1555 passing.
+
 ## [3.14.1] - 2026-10-30
 
 ### `tag_check.py --serve-proxy` and `--proxy`

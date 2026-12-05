@@ -65,6 +65,16 @@ class TestSpamPolicies:
             body("The best plumber in [City] for all your needs.")
         )
 
+    def test_unfilled_mustache_flagged(self):
+        assert "Unedited AI output on page (scaled content abuse risk)" in titles(
+            body("Call {{ business_name }} today for a free quote.")
+        )
+
+    def test_client_template_mustache_not_flagged(self):
+        # Vue in-DOM templates (the MyListing theme) ship {{ label }} in the HTML
+        html = body('<div v-if="open"><span>{{ label }}</span> {{ listingType.name }}</div>')
+        assert "Unedited AI output on page (scaled content abuse risk)" not in titles(html)
+
     def test_conditional_redirect_flagged(self):
         html = body("ok") + (
             "<script>if (navigator.userAgent.indexOf('Googlebot') < 0) "

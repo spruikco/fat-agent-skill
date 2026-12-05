@@ -1,0 +1,23 @@
+{
+  "_comment": "Where a finding is usually fixed. Read by fat_mcp.py and by FAT HQ (which vendors this folder), so both give a fixing agent the same hint. Rules are tried in order and the first match wins; a rule matches when every pattern it carries (module, title) matches, case-insensitively. Keep the patterns to syntax that Python re and JavaScript RegExp share.",
+  "surfaces": {
+    "code": "Templates, markup, scripts or styles. Fixed in the site's repository or theme files.",
+    "content": "The words and media on pages: titles, descriptions, headings, alt text, copy. Fixed in the CMS, or in the content files when the site is built from a repository.",
+    "server": "Web server or hosting configuration: response headers, caching, redirects, TLS, runtime limits. Fixed in the server or platform config (which may live in the repository, e.g. netlify.toml, vercel.json, .htaccess).",
+    "dns": "DNS records. Fixed at the domain's DNS host, not in the site's code.",
+    "tracking": "Analytics and ad tags. Fixed in the tag manager, or in the site code when tags are hard-coded.",
+    "third_party": "An outside platform such as Google Business Profile, Search Console, Wikidata or a review site. Not fixable from the site's code."
+  },
+  "rules": [
+    {"surface": "dns", "module": "^(email_deliverability|dns_infra)$"},
+    {"surface": "dns", "title": "\\b(spf|dkim|dmarc|dnssec|caa record|mx record|dns)\\b"},
+    {"surface": "third_party", "title": "google business profile|wikidata|search console|backlink|citation|knowledge panel|manual action"},
+    {"surface": "tracking", "module": "^(tag_check|analytics|ga4)$"},
+    {"surface": "tracking", "title": "analytics|tag manager|\\bgtm\\b|\\bga4\\b|pixel|conversion"},
+    {"surface": "server", "module": "^exposed_paths$"},
+    {"surface": "server", "title": "header\\b|strict-transport|\\bhsts\\b|content-security-policy|x-frame-options|referrer-policy|permissions-policy|x-content-type|server version|x-powered-by|compression|gzip|brotli|\\bcach(e|ing)\\b|redirect|http/2|http/3|\\btls\\b|certificate|ttfb|server response|slow server|memory limit|fatal error|server error|http 200|status code|cookie flag|secure flag|httponly"},
+    {"surface": "content", "module": "^(content_quality|content_depth|eeat)$"},
+    {"surface": "content", "title": "alt text|meta description|\\btitles?\\b|\\bh1\\b|heading|thin content|duplicate content|word count|readab|author|opening hours|trust signals|keyword"}
+  ],
+  "default": "code"
+}

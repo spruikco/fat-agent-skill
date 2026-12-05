@@ -40,6 +40,22 @@ screen feels designed rather than generated.
 Or say "run FAT design on this screen", "does this look AI-generated", "fix the
 last 10%". References live in `references/design/`.
 
+## FAT App Store
+
+The app-submission department. `fat-appstore` audits an iOS or Android project
+before it goes to review, using every rejection we have had as its checklist
+(`references/appstore/rejections.md`). It reads the open App Review and Play
+messages first, runs `scripts/appstore_preflight.py` over the project, then lists
+the live App Store Connect and Play Console checks.
+
+```
+/fat-appstore ~/code/my-app
+python scripts/appstore_preflight.py ~/code/my-app --json .fat-work/appstore.json
+```
+
+Add a lesson by adding a rule to `scripts/appstore_rules.json`, or privately in
+`.fat-work/appstore-lessons.json` or `~/.fat-agent/appstore-lessons.json`.
+
 ## Audit Categories
 
 | Category | What It Checks |
